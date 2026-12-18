@@ -66,7 +66,10 @@ jobs:
           unzip -o CINORA-2.0.0-source.zip -d "$RUNNER_TEMP/cinora-source"
           test -f "$RUNNER_TEMP/cinora-source/CINORA/settings.gradle.kts"
           PLAYER_SCREEN="$RUNNER_TEMP/cinora-source/CINORA/app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
-          if [ -f "$PLAYER_SCREEN" ] && ! grep -q '^import androidx.compose.ui.input.key.nativeKeyEvent"$RUNNER_TEMP/cinora-source/CINORA/app/build.gradle.kts"
+          if [ -f "$PLAYER_SCREEN" ] && ! grep -qF 'import androidx.compose.ui.input.key.nativeKeyEvent' "$PLAYER_SCREEN"; then
+            sed -i '/^package /a import androidx.compose.ui.input.key.nativeKeyEvent' "$PLAYER_SCREEN"
+          fi
+          APP_BUILD="$RUNNER_TEMP/cinora-source/CINORA/app/build.gradle.kts"
           sed -i \
             -e 's/compileSdk = 37/compileSdk = 36/' \
             -e 's/targetSdk = 37/targetSdk = 36/' \
