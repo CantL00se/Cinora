@@ -163,6 +163,20 @@ async function handleApi(request, env) {
     catch { return json({ detail: "Не удалось получить каталог TMDB" }, 502); }
   }
 
+  if (request.method === "GET" && path === "/api/v1/catalog/detail") {
+    if (!env.TMDB_API_KEY) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
+    const kind = url.searchParams.get("kind") || "movie";
+    const id = Number(url.searchParams.get("id"));
+    if (!["movie", "tv"].includes(kind) || !Number.isSafeInteger(id) || id < 1) {
+      return json({ detail: "Некорректные параметры карточки" }, 400);
+    }
+    try {
+      return json(await tmdb(`/${kind}/${id}`, { language: "ru-RU" }, env.TMDB_API_KEY));
+    } catch {
+      return json({ detail: "Не удалось загрузить информацию о фильме или сериале" }, 502);
+    }
+  }
+
   if (request.method === "GET" && path === "/api/v1/catalog/search") {
     if (!env.TMDB_API_KEY) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
     const q = (url.searchParams.get("q") || "").trim();
