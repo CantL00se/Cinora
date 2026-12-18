@@ -62,6 +62,8 @@ jobs:
           if [ -n "$PLAYER_SCREEN" ]; then
             echo "===== PlayerScreen.kt lines 1-65 ====="
             nl -ba "$PLAYER_SCREEN" | sed -n '1,65p'
+            echo "===== nativeKeyEvent usages ====="
+            grep -n -C 5 'nativeKeyEvent' "$PLAYER_SCREEN" || true
             echo "===== Compose dependencies ====="
             grep -nE 'compose|activity|lifecycle' "$APP_BUILD" || true
           fi
