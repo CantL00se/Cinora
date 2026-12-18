@@ -131,7 +131,7 @@ async function handleApi(request, env) {
         (code >= 97 && code <= 122) || (code >= 192 && code <= 591) ||
         (code >= 1024 && code <= 1327) || character === " " ||
         character === "'" || character === "-";
-    }).join("").replace(/\\s+/g, " ").trim();
+    }).join("").replace(/\s+/g, " ").trim();
     if (!safeQuery) return json({ results: [], source: "wikimedia_commons" });
     const cacheKey = new Request(url.toString(), { method: "GET" });
     const cached = await caches.default.match(cacheKey);
@@ -160,13 +160,13 @@ async function handleApi(request, env) {
         try { media = new URL(mediaUrl); } catch { return null; }
         if (media.protocol !== "https:" || media.hostname !== "upload.wikimedia.org" ||
             !media.pathname.startsWith("/wikipedia/commons/") ||
-            !/\\.(mp4|m4v|webm|ogv)$/i.test(media.pathname)) return null;
+            !/\.(mp4|m4v|webm|ogv)$/i.test(media.pathname)) return null;
         const meta = info.extmetadata || {};
         const licenseUrl = String(meta.LicenseUrl?.value || "");
         if (!isAllowedArchiveLicense(licenseUrl)) return null;
         const title = String(page.title || "").replace(/^File:/, "");
         const description = String(meta.ImageDescription?.value || "")
-          .replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 1000);
+          .replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1000);
         const year = String(meta.DateTimeOriginal?.value || meta.DateTime?.value || "").slice(0, 4);
         return {
           id: "commons:" + String(page.pageid),
