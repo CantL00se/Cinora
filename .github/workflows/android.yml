@@ -74,10 +74,10 @@ jobs:
             echo "===== Compose dependencies ====="
             grep -nE 'compose|activity|lifecycle' "$APP_BUILD" || true
           fi
-          python3 - <<'PY'
+          PROJECT="$PROJECT" python3 - <<'PY'
           from pathlib import Path
-          import re
-          path = Path("app/src/main/java/ru/lumen/tv/data/AppRepository.kt")
+          import os, re
+          path = Path(os.environ["PROJECT"]) / "app/src/main/java/ru/lumen/tv/data/AppRepository.kt"
           source = path.read_text()
           source = source.replace(
               'val token = BuildConfig.TMDB_ACCESS_TOKEN.trim()',
