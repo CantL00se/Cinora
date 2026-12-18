@@ -103,6 +103,44 @@ async function handleApi(request, env) {
     return json({ status: "ok", service: "cinora-api", platform: "cloudflare" });
   }
 
+  if (request.method === "GET" && path === "/api/v1/public-domain/search") {
+    const query = (url.searchParams.get("q") || "").trim();
+    if (!query || query.length > 100) return json({ detail: "Введите название длиной до 100 символов" }, 400);
+    try {
+      const searchUrl = new URL("https://archive.org/advancedsearch.php");
+      searchUrl.searchParams.set("q", 'title:("' + query.replace(/[\\"]/g, " ") + '") AND mediatype:movies');
+      searchUrl.searchParams.set("fl[]", "identifier");
+      searchUrl.searchParams.append("fl[]", "title");
+      searchUrl.searchParams.append("fl[]", "year");
+      searchUrl.searchParams.set("rows", "8");
+      searchUrl.searchParams.set("output", "json");
+      const searchResponse = await fetch(searchUrl, { headers: { accept: "application/json" } });
+      if (!searchResponse.ok) throw new Error("Archive search failed");
+      const searchData = await searchResponse.json();
+      const docs = searchData.response && Array.isArray(searchData.response.docs) ? searchData.response.docs : [];
+      const checked = await Promise.all(docs.map(async item => {
+        if (!item.identifier) return null;
+        const metadataResponse = await fetch("https://archive.org/metadata/" + encodeURIComponent(item.identifier), { headers: { accept: "application/json" } });
+        if (!metadataResponse.ok) return null;
+        const metadataData = await metadataResponse.json();
+        const meta = metadataData.metadata || {};
+        const license = String(meta.licenseurl || meta.rights || "").toLowerCase();
+        const allowed = license.includes("publicdomain") || license.includes("creativecommons.org");
+        if (!allowed || meta.mediatype !== "movies") return null;
+        return {
+          identifier: item.identifier,
+          title: item.title || meta.title || item.identifier,
+          year: item.year || "",
+          license: meta.licenseurl || meta.rights || "",
+          embed_url: "https://archive.org/embed/" + encodeURIComponent(item.identifier)
+        };
+      }));
+      return json({ results: checked.filter(Boolean) });
+    } catch {
+      return json({ detail: "Не удалось проверить архивные фильмы. Попробуйте позже." }, 502);
+    }
+  }
+
   if (!env.DB || !env.JWT_SECRET) return json({ detail: "Server is not configured" }, 503);
 
   if (request.method === "POST" && (path === "/api/v1/auth/register" || path === "/api/v1/auth/login")) {
