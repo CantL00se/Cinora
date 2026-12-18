@@ -1,6 +1,13 @@
 name: CINORA Cloudflare Deploy
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "cloudflare/**"
+      - "web/**"
+      - ".github/workflows/cloudflare-deploy.yml"
   workflow_dispatch:
 
 permissions:
