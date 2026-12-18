@@ -152,6 +152,18 @@ async function handleApi(request, env) {
     return user ? json(user) : json({ detail: "Требуется вход или срок сессии истёк" }, 401);
   }
 
+  if (path.startsWith("/api/v1/tmdb/")) {
+    if (request.method !== "GET") return json({ detail: "Method not allowed" }, 405);
+    if (!env.TMDB_API_KEY) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
+    const tmdbPath = path.slice("/api/v1/tmdb".length);
+    const allowed =
+      /^\/(trending\/(all|movie|tv)\/(day|week)|movie\/(popular|[0-9]+)|tv\/(popular|[0-9]+|[0-9]+\/season\/[0-9]+)|discover\/(movie|tv)|search\/(multi|person)|person\/[0-9]+(\/combined_credits)?)$/.test(tmdbPath);
+    if (!allowed) return json({ detail: "TMDB endpoint is not allowed" }, 404);
+    const params = Object.fromEntries(url.searchParams.entries());
+    try { return json(await tmdb(tmdbPath, params, env.TMDB_API_KEY)); }
+    catch { return json({ detail: "Не удалось получить данные каталога" }, 502); }
+  }
+
   if (request.method === "GET" && path === "/api/v1/catalog/trending") {
     if (!env.TMDB_API_KEY) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
     const kind = url.searchParams.get("kind") || "movie";
