@@ -7,6 +7,8 @@ on:
     paths:
       - "CINORA-2.0.0-source.zip"
       - ".github/workflows/android.yml"
+      - "scripts/enable_legal_playback.py"
+      - "scripts/redesign_ui.py"
   workflow_dispatch:
 
 permissions:
