@@ -56,8 +56,11 @@ jobs:
             "$APP_BUILD"
           printf '\nandroid.builtInKotlin=false\nandroid.newDsl=false\n' >> "$PROJECT/gradle.properties"
           PLAYER_SCREEN="$(find "$PROJECT/app/src" -type f -name 'PlayerScreen.kt' -print -quit)"
-          if [ -n "$PLAYER_SCREEN" ] && ! grep -qF 'import androidx.compose.ui.input.key.nativeKeyEvent' "$PLAYER_SCREEN"; then
-            sed -i '/^package /a import androidx.compose.ui.input.key.nativeKeyEvent' "$PLAYER_SCREEN"
+          if [ -n "$PLAYER_SCREEN" ]; then
+            sed -i \
+              -e '/^import androidx.compose.ui.input.key.nativeKeyEvent$/d' \
+              -e 's/event\.nativeKeyEvent\.keyCode/event.key.keyCode.toInt()/g' \
+              "$PLAYER_SCREEN"
           fi
           if [ -n "$PLAYER_SCREEN" ]; then
             echo "===== PlayerScreen.kt lines 1-65 ====="
