@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090a10"><title>CINORA — кинотеатр</title><link rel="stylesheet" href="/style.css"></head>
+<body><header><a class="brand" href="/">CINORA</a><nav><a href="#movies">Фильмы</a><a href="#series">Сериалы</a></nav><button id="authOpen">Войти</button></header>
+<main><section class="hero"><p class="eyebrow">ВАША МЕДИАТЕКА</p><h1>Истории,<br><span>которые остаются.</span></h1><p>Фильмы, сериалы и аниме в одном месте.</p><form id="search"><input id="query" placeholder="Название фильма или сериала"><button>Найти</button></form></section>
+<section id="movies"><div class="section-head"><h2>Популярное сейчас</h2><span id="status">Подключение…</span></div><div id="grid" class="grid"></div></section>
+</main><dialog id="auth"><form method="dialog" id="authForm"><button class="close" value="cancel">×</button><h2 id="authTitle">Вход</h2><input id="email" type="email" placeholder="Электронная почта" required><input id="password" type="password" placeholder="Пароль (от 10 символов)" minlength="10" required><button id="authSubmit" type="submit">Войти</button><p id="authMessage"></p><button type="button" class="link" id="toggleAuth">Создать аккаунт</button></form></dialog><script src="/app.js"></script></body></html>
