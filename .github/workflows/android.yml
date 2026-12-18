@@ -50,7 +50,7 @@ jobs:
           sed -i \
             -e 's/compileSdk = 37/compileSdk = 36/' \
             -e 's/targetSdk = 37/targetSdk = 36/' \
-            -e 's/compose-bom:2026.12.00/compose-bom:2025.12.00/' \
+            -e 's/compose-bom:2026.12.00/compose-bom:2024.12.01/' \
             -e 's/activity-compose:1.13.0/activity-compose:1.12.2/' \
             -e 's/activity-ktx:1.13.0/activity-ktx:1.12.2/' \
             "$APP_BUILD"
