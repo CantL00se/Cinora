@@ -8,7 +8,12 @@ export const FREE_SOURCES = Object.freeze([
   { id: "zdf", name: "ZDF", category: "films_series", access: "Бесплатные фильмы и сериалы; каталог меняется", url: "https://www.zdf.de/", requires_account: false },
   { id: "arte", name: "ARTE", category: "films_series", access: "Бесплатные фильмы, сериалы и документальные проекты", url: "https://www.arte.tv/de/", requires_account: false },
   { id: "joyn", name: "Joyn", category: "films_series", access: "Есть бесплатный раздел с рекламой; часть каталога платная", url: "https://www.joyn.de/", requires_account: false },
-  { id: "filmfriend", name: "filmfriend", category: "films_series", access: "Бесплатно при наличии читательского билета участвующей библиотеки", url: "https://www.filmfriend.de/", requires_account: true }
+  { id: "filmfriend", name: "filmfriend", category: "films_series", access: "Бесплатно при наличии читательского билета участвующей библиотеки", url: "https://www.filmfriend.de/", requires_account: true },
+  { id: "wikiflix", name: "WikiFlix", category: "films", access: "Общественное достояние; классические фильмы", url: "https://www.wikiflix.org/", requires_account: false },
+  { id: "popcorntimes", name: "Popcorntimes", category: "films", access: "Бесплатные лицензированные фильмы с рекламой", url: "https://www.popcorntimes.tv/", requires_account: false },
+  { id: "dailyme", name: "dailyme TV", category: "films_series", access: "Бесплатные фильмы, сериалы и телеканалы", url: "https://www.dailyme.de/", requires_account: false },
+  { id: "zattoo_akiba", name: "Zattoo — AKIBA ANIME", category: "anime", access: "Бесплатный линейный аниме-канал; доступность зависит от тарифа и региона", url: "https://zattoo.com/", requires_account: true },
+  { id: "crunchyroll_youtube", name: "Crunchyroll Deutschland — YouTube", category: "anime", access: "Официальные бесплатные эпизоды и клипы; не весь каталог", url: "https://www.youtube.com/@crunchyrolldeutschland", requires_account: false }
 ]);
 
 export const SOURCE_REGISTRY = Object.freeze([
