@@ -4,7 +4,7 @@ const statusEl = document.querySelector("#status");
 const titleEl = document.querySelector("#catalogTitle");
 const authButton = document.querySelector("#authOpen");
 const detailsDialog = document.querySelector("#details");
-const regionCode = (() => { const parts = (navigator.language || "de-DE").split("-"); return (parts[1] || "DE").toUpperCase(); })();
+const regionCode = "DE";
 const tabs = [...document.querySelectorAll(".nav-tab")];
 let currentKind = "movie";
 let searchQuery = "";
@@ -43,7 +43,32 @@ function showDetails(item) {
       providerTitle.textContent = "Бесплатный просмотр";
       const providerStatus = document.createElement("p");
       providerStatus.textContent = "Проверяем доступность в регионе " + regionCode + "…";
-      providers.append(providerTitle, providerStatus);
+      const providerDirectory = document.createElement("div");
+      providerDirectory.className = "provider-directory";
+      providers.append(providerTitle, providerStatus, providerDirectory);
+      fetch(API + "/sources/free?region=" + encodeURIComponent(regionCode))
+        .then(async response => {
+          const result = await response.json();
+          if (!response.ok) throw new Error("Каталог источников недоступен");
+          const heading = document.createElement("h4");
+          heading.textContent = "Бесплатные официальные каталоги";
+          providerDirectory.append(heading);
+          (result.sources || []).forEach(source => {
+            const link = document.createElement("a");
+            link.className = "provider-link";
+            link.href = source.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = source.name + " · " + source.access;
+            providerDirectory.append(link);
+          });
+          const note = document.createElement("small");
+          note.textContent = result.notice || "Доступность зависит от региона и прав на конкретный контент.";
+          providerDirectory.append(note);
+        })
+        .catch(() => {
+          providerDirectory.textContent = "Не удалось загрузить каталог бесплатных источников.";
+        });
       info.append(providers);
       const archiveSection = document.createElement("section");
       archiveSection.className = "provider-section archive-section";
