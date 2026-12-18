@@ -13,9 +13,8 @@ def edit(rel, transform, label):
     print("Applied " + label)
 
 def models(source):
-    if "data class ArchiveSearchResponse" in source:
-        return source
-    source += r"""
+    if "data class ArchiveSearchResponse" not in source:
+        source += r"""
 
 data class ArchiveSearchResponse(
     val results: List<ArchiveFilm> = emptyList(),
@@ -31,6 +30,21 @@ data class ArchiveFilm(
     @SerializedName("source_url") val sourceUrl: String = "",
     @SerializedName("direct_url") val directUrl: String = ""
 )
+"""
+    if "fun isAllowedArchiveLicenseUrl" not in source:
+        source += r"""
+
+fun isAllowedArchiveLicenseUrl(value: String): Boolean {
+    val uri = android.net.Uri.parse(value.trim())
+    val path = uri.path.orEmpty().trimEnd('/')
+    val allowed = setOf(
+        "/publicdomain/mark/1.0", "/publicdomain/zero/1.0",
+        "/licenses/by/4.0", "/licenses/by-sa/4.0",
+        "/licenses/by/3.0", "/licenses/by-sa/3.0"
+    )
+    return uri.scheme in setOf("http", "https") &&
+        uri.host == "creativecommons.org" && path in allowed
+}
 """
     return source
 
