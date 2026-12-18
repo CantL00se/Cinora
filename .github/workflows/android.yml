@@ -59,6 +59,12 @@ jobs:
           if [ -n "$PLAYER_SCREEN" ] && ! grep -qF 'import androidx.compose.ui.input.key.nativeKeyEvent' "$PLAYER_SCREEN"; then
             sed -i '/^package /a import androidx.compose.ui.input.key.nativeKeyEvent' "$PLAYER_SCREEN"
           fi
+          if [ -n "$PLAYER_SCREEN" ]; then
+            echo "===== PlayerScreen.kt lines 1-65 ====="
+            nl -ba "$PLAYER_SCREEN" | sed -n '1,65p'
+            echo "===== Compose dependencies ====="
+            grep -nE 'compose|activity|lifecycle' "$APP_BUILD" || true
+          fi
           echo "Project prepared at $PROJECT"
 
       - name: Align compatible transitive libraries
