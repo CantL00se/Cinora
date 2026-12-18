@@ -63,6 +63,12 @@ def api(source):
     return source.replace(anchor, method + anchor, 1)
 
 def repository(source):
+    old_country = '''        val country = java.util.Locale.getDefault().country.uppercase().ifBlank { "US" }'''
+    if old_country in source:
+        source = source.replace(old_country, '''        val country = "DE"''')
+    old_region = '''        val region = response.results[country] ?: response.results["US"] ?: return country to emptyList()'''
+    if old_region in source:
+        source = source.replace(old_region, '''        val region = response.results[country] ?: return country to emptyList()''')
     old_license_check = '''                film.licenseUrl.startsWith("https://creativecommons.org/")'''
     if old_license_check in source:
         source = source.replace(old_license_check, "                isAllowedArchiveLicenseUrl(film.licenseUrl)")
