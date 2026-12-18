@@ -77,9 +77,6 @@ jobs:
                 if (g == "org.jetbrains.kotlin" && n.startsWith("kotlin-stdlib")) {
                   details.useVersion("2.3.21")
                   details.because("Keep Kotlin runtime metadata aligned with the Kotlin 2.3.21 compiler")
-                } else if (g == "androidx.core") {
-                  details.useVersion("1.16.0")
-                  details.because("Use the stable AndroidX Core 1.16 line compatible with compileSdk 36")
                 } else if (g.startsWith("androidx.lifecycle")) {
                   details.useVersion("2.9.4")
                   details.because("Avoid Android API 37-only Lifecycle artifacts")
