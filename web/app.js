@@ -222,9 +222,7 @@ function showDetails(item) {
             ];
             const matchedProvider = providerDomains.find(([pattern]) => pattern.test(providerName));
             const titleForSearch = data.title || data.name || "";
-            link.href = matchedProvider
-              ? "https://www.google.com/search?q=" + encodeURIComponent("site:" + matchedProvider[1] + " " + titleForSearch)
-              : (region.link || "https://www.themoviedb.org/");
+            link.href = region.link || (matchedProvider ? "https://" + matchedProvider[1] : "https://www.themoviedb.org/");
             link.target = "_blank";
             link.rel = "noopener noreferrer";
             link.textContent = "Найти " + providerName + " · " + (freeItems.some(x => x.provider_id === item.provider_id) ? "бесплатно" : "с рекламой");
