@@ -114,16 +114,23 @@ export const SOURCE_REGISTRY = Object.freeze([
 
 export function isAllowedArchiveLicense(value) {
   if (typeof value !== "string") return false;
-  const license = value.trim().toLowerCase().replace(/^http:\\/\\//, "https://").replace(/\\/+$/, "");
-  const allowed = new Set([
-    "https://creativecommons.org/publicdomain/mark/1.0",
-    "https://creativecommons.org/publicdomain/zero/1.0",
-    "https://creativecommons.org/licenses/by/4.0",
-    "https://creativecommons.org/licenses/by-sa/4.0",
-    "https://creativecommons.org/licenses/by/3.0",
-    "https://creativecommons.org/licenses/by-sa/3.0"
-  ]);
-  return allowed.has(license);
+  try {
+    const parsed = new URL(value.trim());
+    if (!["http:", "https:"].includes(parsed.protocol) || parsed.hostname !== "creativecommons.org") return false;
+    let path = parsed.pathname;
+    while (path.endsWith("/")) path = path.slice(0, -1);
+    const allowedPaths = new Set([
+      "/publicdomain/mark/1.0",
+      "/publicdomain/zero/1.0",
+      "/licenses/by/4.0",
+      "/licenses/by-sa/4.0",
+      "/licenses/by/3.0",
+      "/licenses/by-sa/3.0"
+    ]);
+    return allowedPaths.has(path);
+  } catch {
+    return false;
+  }
 }
 
 async function tmdb(path, params, apiKey) {
@@ -155,7 +162,7 @@ async function handleApi(request, env) {
     const year = (url.searchParams.get("year") || "").trim();
     const quality = (url.searchParams.get("quality") || "any").trim();
     if (!query || query.length > 100) return json({ detail: "Введите название длиной до 100 символов" }, 400);
-    if (genre.length > 60 || (year && (!/^\\d{4}$/.test(year) || Number(year) < 1880 || Number(year) > 2100)) ||
+    if (genre.length > 60 || (year && (year.length !== 4 || Number(year) < 1880 || Number(year) > 2100)) ||
         !["any", "480", "720", "1080"].includes(quality)) {
       return json({ detail: "Некорректные фильтры поиска" }, 400);
     }
@@ -165,7 +172,13 @@ async function handleApi(request, env) {
     if (cached) return cached;
 
     try {
-      const safeQuery = query.replace(/[\\\\"]/g, " ").replace(/[^\\p{L}\\p{N}\\s'-]/gu, " ").replace(/\\s+/g, " ").trim();
+      const safeQuery = [...query.normalize("NFKC")].filter(character => {
+        const code = character.codePointAt(0);
+        return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) ||
+          (code >= 97 && code <= 122) || (code >= 192 && code <= 591) ||
+          (code >= 1024 && code <= 1327) || character === " " ||
+          character === "'" || character === "-";
+      }).join("").replace(/\s+/g, " ").trim();
       if (!safeQuery) return json({ results: [], source: "internet_archive" });
       const searchUrl = new URL("https://archive.org/advancedsearch.php");
       searchUrl.searchParams.set("q", 'title:("' + safeQuery + '") AND mediatype:movies');
@@ -192,14 +205,15 @@ async function handleApi(request, env) {
         const videoFiles = files.filter(file => {
           const name = String(file.name || "").toLowerCase();
           const format = String(file.format || "").toLowerCase();
-          return /\\.(mp4|m4v|webm|ogv)$/.test(name) ||
+          const extension = name.includes(".") ? name.split(".").pop() : "";
+          return ["mp4", "m4v", "webm", "ogv"].includes(extension) ||
             ["mpeg4", "h.264", "h264", "webm", "ogg video"].includes(format);
         });
         if (!videoFiles.length) return null;
 
         const qualityOptions = [...new Set(videoFiles.map(file => {
           const text = String(file.name || "") + " " + String(file.format || "");
-          const match = text.match(/(?:^|[^0-9])(2160|1440|1080|720|480|360)p?(?:[^0-9]|$)/i);
+          const match = text.match(/(2160|1440|1080|720|480|360)/i);
           return match ? Number(match[1]) : 0;
         }).filter(Boolean))].sort((a, b) => b - a);
         if (quality !== "any" && !qualityOptions.some(value => value >= Number(quality))) return null;
@@ -209,7 +223,10 @@ async function handleApi(request, env) {
         if (genre && !genres.some(value => value.toLowerCase().includes(genre))) return null;
         const itemYear = String(item.year || meta.year || "").slice(0, 4);
         if (year && itemYear !== year) return null;
-        const subtitleFiles = files.filter(file => /\\.(srt|vtt|webvtt)$/i.test(String(file.name || ""))).slice(0, 5);
+        const subtitleFiles = files.filter(file => {
+          const name = String(file.name || "").toLowerCase();
+          return name.endsWith(".srt") || name.endsWith(".vtt") || name.endsWith(".webvtt");
+        }).slice(0, 5);
         const language = Array.isArray(meta.language) ? meta.language : (meta.language ? [meta.language] : []);
         const licenseUrl = String(meta.licenseurl);
         const sourceUrl = "https://archive.org/details/" + encodeURIComponent(item.identifier);
