@@ -145,12 +145,9 @@ jobs:
                   val region = response.results[country] ?: response.results["US"] ?: return country to emptyList()
                   val url = region.link?.takeIf { it.startsWith("https://") } ?: return country to emptyList()
                   val options = buildList {
-                      region.flatrate.forEach { add(WatchOption(it, "Подписка", url)) }
                       region.free.forEach { add(WatchOption(it, "Бесплатно", url)) }
                       region.ads.forEach { add(WatchOption(it, "Бесплатно с рекламой", url)) }
-                      region.rent.forEach { add(WatchOption(it, "Аренда", url)) }
-                      region.buy.forEach { add(WatchOption(it, "Покупка", url)) }
-                  }.distinctBy { it.provider.providerId to it.access }
+                  }.distinctBy { it.provider.providerId }
                   return country to options
               }
 
@@ -204,7 +201,7 @@ jobs:
                           val context = LocalContext.current
                           AlertDialog(
                               onDismissRequest = { sourcePickerFor = null },
-                              title = { Text("Где посмотреть") },
+                              title = { Text("Бесплатный просмотр") },
                               text = {
                                   Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                                       Text("Регион: \${state.watchRegion.ifBlank { java.util.Locale.getDefault().country }}", color = TextMuted)
@@ -212,7 +209,7 @@ jobs:
                                           CircularProgressIndicator()
                                           Text("Ищем доступные площадки…")
                                       } else if (state.watchOptions.isEmpty()) {
-                                          Text("Площадки для этого региона не найдены. Проверьте доступность каталога в вашей стране.")
+                                          Text("Бесплатные площадки для этого региона не найдены. Попробуйте другой фильм или сериал.")
                                       } else {
                                           state.watchOptions.forEach { option ->
                                               TextButton(onClick = {
