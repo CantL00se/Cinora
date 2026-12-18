@@ -300,7 +300,12 @@ def ui(source):
                                 Triple("ZDF", "https://www.zdf.de/", "Бесплатные фильмы и сериалы"),
                                 Triple("ARTE", "https://www.arte.tv/de/", "Бесплатные фильмы и сериалы"),
                                 Triple("Joyn", "https://www.joyn.de/", "Есть бесплатный раздел; часть каталога платная"),
-                                Triple("filmfriend", "https://www.filmfriend.de/", "Бесплатно с читательским билетом участвующей библиотеки")
+                                Triple("filmfriend", "https://www.filmfriend.de/", "Бесплатно с читательским билетом участвующей библиотеки"),
+                                Triple("WikiFlix", "https://www.wikiflix.org/", "Классические фильмы общественного достояния"),
+                                Triple("Popcorntimes", "https://www.popcorntimes.tv/", "Бесплатные лицензированные фильмы с рекламой"),
+                                Triple("dailyme TV", "https://www.dailyme.de/", "Бесплатные фильмы, сериалы и телеканалы"),
+                                Triple("Zattoo — AKIBA ANIME", "https://zattoo.com/", "Бесплатный линейный аниме-канал; доступность зависит от тарифа"),
+                                Triple("Crunchyroll Deutschland — YouTube", "https://www.youtube.com/@crunchyrolldeutschland", "Официальные бесплатные эпизоды и клипы; не весь каталог")
                             ).forEach { source ->
                                 TextButton(onClick = {
                                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(source.second))) }
