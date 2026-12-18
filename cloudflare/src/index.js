@@ -157,7 +157,7 @@ async function handleApi(request, env) {
     if (!env.TMDB_API_KEY) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
     const tmdbPath = path.slice("/api/v1/tmdb".length);
     const allowed =
-      /^\/(trending\/(all|movie|tv)\/(day|week)|movie\/(popular|[0-9]+)|tv\/(popular|[0-9]+|[0-9]+\/season\/[0-9]+)|discover\/(movie|tv)|search\/(multi|person)|person\/[0-9]+(\/combined_credits)?)$/.test(tmdbPath);
+      /^\/(trending\/(all|movie|tv)\/(day|week)|movie\/(popular|[0-9]+|[0-9]+\/watch\/providers)|tv\/(popular|[0-9]+|[0-9]+\/season\/[0-9]+|[0-9]+\/watch\/providers)|discover\/(movie|tv)|search\/(multi|person)|person\/[0-9]+(\/combined_credits)?)$/.test(tmdbPath);
     if (!allowed) return json({ detail: "TMDB endpoint is not allowed" }, 404);
     const params = Object.fromEntries(url.searchParams.entries());
     try { return json(await tmdb(tmdbPath, params, env.TMDB_API_KEY)); }
