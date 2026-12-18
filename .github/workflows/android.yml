@@ -88,7 +88,7 @@ jobs:
               'baseUrl("https://cinora.mkrasnov625.workers.dev/api/v1/tmdb/")'
           )
           source, count = re.subn(
-              r'    private fun requireTmdbToken\\(\\) \\{.*?\\n    \\}',
+              r'    private fun requireTmdbToken\(\) \{.*?\n    \}',
               '    private fun requireTmdbToken() { /* TMDB is accessed through the CINORA API. */ }',
               source,
               count=1,
