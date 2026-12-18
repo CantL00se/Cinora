@@ -62,3 +62,9 @@ dialog form{display:grid;gap:13px}
 .provider-section p{color:#b8b8c5}
 .provider-link{display:block;width:fit-content;margin:8px 0;padding:9px 12px;border:1px solid #454052;border-radius:9px;color:#d4c8ff}
 .provider-link:hover{background:#211c32}
+
+.archive-results{display:grid;gap:8px;margin:12px 0}
+.archive-play{width:100%;text-align:left;background:#211c32;color:#e5ddff;border:1px solid #454052}
+.cinora-player{display:grid;gap:10px;margin-top:14px}
+.cinora-player iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
+.cinora-player a{width:fit-content;color:#c7b5ff;text-decoration:underline;font-size:13px}
