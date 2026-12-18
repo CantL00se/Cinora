@@ -1,0 +1,121 @@
+from pathlib import Path
+import re, sys
+root = Path(sys.argv[1]) / 'app/src/main/java/ru/lumen/tv/ui/AppUi.kt'
+s = root.read_text()
+start = s.index('@Composable\nprivate fun SettingsPage(')
+end = s.index('\n@Composable\nprivate fun SourcePickerDialog', start)
+replacement = r'''@Composable
+private fun SettingsPage(
+    state: AppUiState,
+    onQuality: (String) -> Unit,
+    onAudio: (String) -> Unit,
+    onSubtitles: (String) -> Unit,
+    onClearProgress: () -> Unit,
+    onClearHistory: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(start = 42.dp, end = 42.dp, top = 28.dp, bottom = 42.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("Настройки", color = TextMain, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("Настройте воспроизведение и поведение CINORA", color = TextMuted, fontSize = 14.sp)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            SettingsGroup("ВОСПРОИЗВЕДЕНИЕ", "Качество видео и языковые предпочтения", Modifier.weight(1f)) {
+                SettingDropdown("Качество видео", state.settings.preferredQuality,
+                    listOf("Авто", "480p", "720p", "1080p", "1440p", "2160p"), onQuality)
+                SettingsDivider()
+                SettingDropdown("Язык аудио", state.settings.audioLanguage,
+                    listOf("ru", "en", "ja", "de"), onAudio)
+                SettingsDivider()
+                SettingDropdown("Язык субтитров", state.settings.subtitleLanguage,
+                    listOf("ru", "en", "ja", "de", "off"), onSubtitles)
+            }
+            SettingsGroup("ДАННЫЕ", "Управление локальной историей", Modifier.weight(1f)) {
+                SettingsAction("Продолжение просмотра", "Удалить сохранённые позиции и прогресс", "Очистить", onClearProgress)
+                SettingsDivider()
+                SettingsAction("История поиска", "Удалить недавние поисковые запросы", "Очистить", onClearHistory)
+            }
+        }
+        SettingsGroup("О ПРИЛОЖЕНИИ", "Информация и источники данных", Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("CINORA", color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Версия 2.0.0 · Android TV", color = TextMuted, fontSize = 12.sp)
+                }
+                Text("2.0.0", color = Color(0xFFD3C7FF), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.background(Color(0x332D2450), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 7.dp))
+            }
+            SettingsDivider()
+            Text("Метаданные и изображения предоставляет TMDB. CINORA не связана с TMDB и не является официальным продуктом TMDB.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+        }
+    }
+}
+
+@Composable
+private fun SettingsGroup(title: String, subtitle: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.background(Brush.linearGradient(listOf(Color(0xFF191B29), Color(0xFF11131D))), RoundedCornerShape(19.dp))
+        .border(1.dp, Color(0xFF2B2D40), RoundedCornerShape(19.dp)).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = Color(0xFFBBA6FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+            Text(subtitle, color = TextMuted, fontSize = 12.sp)
+        }
+        content()
+    }
+}
+
+@Composable
+private fun SettingsDivider() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2A2D3C)))
+}
+
+@Composable
+private fun SettingsAction(title: String, description: String, action: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(description, color = TextMuted, fontSize = 11.sp)
+        }
+        var focused by remember { mutableStateOf(false) }
+        val scale by animateFloatAsState(if (focused) 1.045f else 1f, label = "settingsActionScale")
+        OutlinedButton(onClick = onClick, modifier = Modifier.scale(scale).onFocusChanged { focused = it.isFocused },
+            shape = RoundedCornerShape(11.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = if (focused) Color.White else Color(0xFFD0C3FF))) {
+            Text(action, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun SettingDropdown(label: String, current: String, options: List<String>, onSelected: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.025f else 1f, label = "settingDropdownScale")
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, color = TextMain, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Box {
+            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.scale(scale).onFocusChanged { focused = it.isFocused },
+                shape = RoundedCornerShape(11.dp), colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = if (focused) Color.White else Color(0xFFD0C3FF))) {
+                Text(if (current == "off") "Выключены" else current.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEach { option ->
+                    DropdownMenuItem(text = { Text(if (option == "off") "Выключены" else option.uppercase()) },
+                        onClick = { onSelected(option); expanded = false })
+                }
+            }
+        }
+    }
+}
+'''
+s = s[:start] + replacement + s[end:]
+s = s.replace('import androidx.compose.foundation.layout.Column\n', 'import androidx.compose.foundation.layout.Column\nimport androidx.compose.foundation.layout.ColumnScope\n', 1)
+s = s.replace('val highlighted = active || focused\n                TextButton(', 'val highlighted = active || focused\n                val navScale by animateFloatAsState(if (focused) 1.07f else 1f, label = "navScale")\n                TextButton(', 1)
+s = s.replace('modifier = Modifier.onFocusChanged { focused = it.isFocused }\n                        .background(', 'modifier = Modifier.scale(navScale).onFocusChanged { focused = it.isFocused }\n                        .background(', 1)
+s = s.replace('val scale by animateFloatAsState(if (focused) 1.055f else 1f, label = "posterScale")', 'val scale by animateFloatAsState(if (focused) 1.075f else 1f, label = "posterScale")', 1)
+root.write_text(s)
+print('CINORA UI redesign applied')
