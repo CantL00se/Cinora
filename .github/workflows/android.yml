@@ -57,9 +57,9 @@ jobs:
           unzip -o CINORA-2.0.0-source.zip -d "$RUNNER_TEMP/cinora-source"
           test -f "$RUNNER_TEMP/cinora-source/CINORA/settings.gradle.kts"
           APP_BUILD="$RUNNER_TEMP/cinora-source/CINORA/app/build.gradle.kts"
-          sed -i "s/compileSdk = 37/compileSdk = 36/; s/targetSdk = 37/targetSdk = 36/; /org.jetbrains.kotlin.android/d" "$APP_BUILD"
+          sed -i "s/compileSdk = 37/compileSdk = 36/; s/targetSdk = 37/targetSdk = 36/" "$APP_BUILD"
           printf '\nandroid.builtInKotlin=false\nandroid.newDsl=false\n' >> "$RUNNER_TEMP/cinora-source/CINORA/gradle.properties"
-          echo "Patched Android SDK levels and disabled AGP 9 built-in Kotlin/DSL temporarily for legacy kapt compatibility."
+          echo "Using legacy external Kotlin/KAPT plugins with AGP 9 compatibility flags."
 
       - name: Build debug APK
         working-directory: ${{ runner.temp }}/cinora-source/CINORA
