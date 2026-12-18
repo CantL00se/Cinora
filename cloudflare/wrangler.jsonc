@@ -14,7 +14,7 @@
     {
       "binding": "DB",
       "database_name": "cinora-db",
-      "database_id": "REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID",
+      "database_id": "b0368fcc-ebf6-49fe-a4c2-772cada00e01",
       "migrations_dir": "migrations"
     }
   ]
