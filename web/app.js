@@ -45,7 +45,54 @@ function showDetails(item) {
       providerStatus.textContent = "Проверяем доступность в регионе " + regionCode + "…";
       providers.append(providerTitle, providerStatus);
       info.append(providers);
+      const archiveSection = document.createElement("section");
+      archiveSection.className = "provider-section archive-section";
+      const archiveTitle = document.createElement("h3");
+      archiveTitle.textContent = "Бесплатное видео в CINORA";
+      const archiveStatus = document.createElement("p");
+      archiveStatus.textContent = "Ищем фильмы с открытой лицензией в Internet Archive…";
+      const archiveResults = document.createElement("div");
+      archiveResults.className = "archive-results";
+      const player = document.createElement("div");
+      player.className = "cinora-player";
+      archiveSection.append(archiveTitle, archiveStatus, archiveResults, player);
+      info.append(archiveSection);
       wrap.append(info); body.append(wrap);
+      fetch(API + "/public-domain/search?q=" + encodeURIComponent(data.title || data.name || ""))
+        .then(async response => {
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.detail || "Поиск архива недоступен");
+          archiveResults.replaceChildren();
+          if (!result.results || !result.results.length) {
+            archiveStatus.textContent = "Подходящих фильмов с указанной открытой лицензией не найдено.";
+            return;
+          }
+          archiveStatus.textContent = "Архивные видео с открытой лицензией. Проверьте условия на странице источника.";
+          result.results.forEach(item => {
+            const play = document.createElement("button");
+            play.type = "button";
+            play.className = "archive-play";
+            play.textContent = "▶ " + item.title + (item.year ? " (" + item.year + ")" : "");
+            play.addEventListener("click", () => {
+              player.replaceChildren();
+              const frame = document.createElement("iframe");
+              frame.src = item.embed_url;
+              frame.title = "Воспроизведение: " + item.title;
+              frame.allow = "autoplay; fullscreen; picture-in-picture";
+              frame.allowFullscreen = true;
+              frame.referrerPolicy = "no-referrer";
+              player.append(frame);
+              const source = document.createElement("a");
+              source.href = "https://archive.org/details/" + encodeURIComponent(item.identifier);
+              source.target = "_blank";
+              source.rel = "noopener noreferrer";
+              source.textContent = "Открыть источник и лицензию";
+              player.append(source);
+            });
+            archiveResults.append(play);
+          });
+        })
+        .catch(error => { archiveStatus.textContent = error.message || "Архив временно недоступен."; });
       try {
         const response = await fetch(API + "/tmdb/" + kind + "/" + id + "/watch/providers");
         const providerData = await response.json();
@@ -104,10 +151,7 @@ async function refreshAccount() {
     const user = await response.json(); authButton.textContent = user.email || "Аккаунт"; authButton.title = "Нажмите, чтобы выйти";
   } catch { localStorage.removeItem("cinora_token"); authButton.textContent = "Войти"; authButton.title = ""; }
 }
-authButton.addEventListener("click", () => {
-  if (!localStorage.getItem("cinora_token")) return;
-  if (confirm("Выйти из аккаунта CINORA?")) { localStorage.removeItem("cinora_token"); authButton.textContent = "Войти"; authButton.title = ""; }
-});
+
 
 function card(item) {
   const title = item.title || item.name || "Без названия";
@@ -178,6 +222,14 @@ document.querySelector("#search").addEventListener("submit", event => {
 const dialog = document.querySelector("#auth");
 let register = false;
 document.querySelector("#authOpen").addEventListener("click", () => {
+  if (localStorage.getItem("cinora_token")) {
+    if (confirm("Выйти из аккаунта CINORA?")) {
+      localStorage.removeItem("cinora_token");
+      authButton.textContent = "Войти";
+      authButton.title = "";
+    }
+    return;
+  }
   document.querySelector("#authMessage").textContent = "";
   dialog.showModal();
 });
