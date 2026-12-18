@@ -4,6 +4,7 @@ const statusEl = document.querySelector("#status");
 const titleEl = document.querySelector("#catalogTitle");
 const authButton = document.querySelector("#authOpen");
 const detailsDialog = document.querySelector("#details");
+const regionCode = (() => { const parts = (navigator.language || "de-DE").split("-"); return (parts[1] || "DE").toUpperCase(); })();
 const tabs = [...document.querySelectorAll(".nav-tab")];
 let currentKind = "movie";
 let searchQuery = "";
@@ -35,7 +36,45 @@ function showDetails(item) {
       const rating = data.vote_average ? "★ " + Number(data.vote_average).toFixed(1) : "";
       const genres = Array.isArray(data.genres) ? data.genres.map(g => g.name).join(" · ") : "";
       meta.textContent = [year, rating, genres].filter(Boolean).join("  •  ");
-      info.append(heading, meta, overview); wrap.append(info); body.append(wrap);
+      info.append(heading, meta, overview);
+      const providers = document.createElement("section");
+      providers.className = "provider-section";
+      const providerTitle = document.createElement("h3");
+      providerTitle.textContent = "Бесплатный просмотр";
+      const providerStatus = document.createElement("p");
+      providerStatus.textContent = "Проверяем доступность в регионе " + regionCode + "…";
+      providers.append(providerTitle, providerStatus);
+      info.append(providers);
+      wrap.append(info); body.append(wrap);
+      try {
+        const response = await fetch(API + "/tmdb/" + kind + "/" + id + "/watch/providers");
+        const providerData = await response.json();
+        if (!response.ok) throw new Error("Не удалось получить список площадок");
+        const region = providerData.results && providerData.results[regionCode];
+        const freeItems = region ? (region.free || []) : [];
+        const adItems = region ? (region.ads || []) : [];
+        const entries = [...freeItems, ...adItems];
+        const unique = [...new Map(entries.map(item => [item.provider_id, item])).values()];
+        providerStatus.textContent = "";
+        if (!unique.length) {
+          providerStatus.textContent = "TMDB не указал бесплатные площадки для этого региона.";
+        } else {
+          unique.forEach(item => {
+            const link = document.createElement("a");
+            link.className = "provider-link";
+            link.href = region.link || "https://www.themoviedb.org/";
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = item.provider_name + " · " + (freeItems.some(x => x.provider_id === item.provider_id) ? "бесплатно" : "с рекламой");
+            providers.append(link);
+          });
+          const note = document.createElement("small");
+          note.textContent = "Доступность и качество зависят от страны и самой площадки.";
+          providers.append(note);
+        }
+      } catch {
+        providerStatus.textContent = "Список площадок временно недоступен.";
+      }
     })
     .catch(error => { body.textContent = error.message; });
 }
