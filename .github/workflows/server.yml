@@ -37,6 +37,8 @@ jobs:
       - name: Validate Cloudflare Worker and config
         run: |
           node --check cloudflare/src/index.js
+          node --check cloudflare/src/source-registry.mjs
+          node --test cloudflare/test/*.test.mjs
           node -e "JSON.parse(require('fs').readFileSync('cloudflare/wrangler.jsonc', 'utf8'))"
       - name: Validate Compose configuration
         env:
