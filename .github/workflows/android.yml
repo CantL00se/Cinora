@@ -26,7 +26,8 @@ jobs:
       - name: Prepare Android SDK
         shell: bash
         run: |
-          set -euxo pipefail
+          set -eu
+          set -x
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses
