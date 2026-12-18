@@ -1,0 +1,39 @@
+name: CINORA Server Checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - "web/**"
+      - "deploy/**"
+      - "docker-compose.yml"
+      - ".github/workflows/server.yml"
+  pull_request:
+    paths:
+      - "server/**"
+      - "web/**"
+      - "deploy/**"
+      - "docker-compose.yml"
+      - ".github/workflows/server.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install server dependencies
+        run: pip install -r server/requirements.txt
+      - name: Compile Python sources
+        run: python -m compileall -q server/app
+      - name: Validate Compose configuration
+        env:
+          POSTGRES_PASSWORD: validation-only-password
+          JWT_SECRET: validation-only-jwt-secret-change-before-deploy
+        run: docker compose config --quiet
