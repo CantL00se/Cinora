@@ -282,3 +282,5 @@ jobs:
           name: CINORA-debug-apk
           path: ${{ runner.temp }}/cinora-source/CINORA/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+# Manual validation trigger: Android build workflow.
