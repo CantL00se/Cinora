@@ -122,6 +122,79 @@ async function handleApi(request, env) {
     });
   }
 
+  if (request.method === "GET" && path === "/api/v1/commons/search") {
+    const query = (url.searchParams.get("q") || "").trim();
+    if (!query || query.length > 100) return json({ detail: "Введите название длиной до 100 символов" }, 400);
+    const safeQuery = [...query.normalize("NFKC")].filter(character => {
+      const code = character.codePointAt(0);
+      return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) ||
+        (code >= 97 && code <= 122) || (code >= 192 && code <= 591) ||
+        (code >= 1024 && code <= 1327) || character === " " ||
+        character === "'" || character === "-";
+    }).join("").replace(/\\s+/g, " ").trim();
+    if (!safeQuery) return json({ results: [], source: "wikimedia_commons" });
+    const cacheKey = new Request(url.toString(), { method: "GET" });
+    const cached = await caches.default.match(cacheKey);
+    if (cached) return cached;
+    try {
+      const apiUrl = new URL("https://commons.wikimedia.org/w/api.php");
+      apiUrl.searchParams.set("action", "query");
+      apiUrl.searchParams.set("generator", "search");
+      apiUrl.searchParams.set("gsrsearch", safeQuery + " filemime:video");
+      apiUrl.searchParams.set("gsrnamespace", "6");
+      apiUrl.searchParams.set("gsrlimit", "30");
+      apiUrl.searchParams.set("prop", "imageinfo");
+      apiUrl.searchParams.set("iiprop", "url|extmetadata");
+      apiUrl.searchParams.set("format", "json");
+      apiUrl.searchParams.set("formatversion", "2");
+      const response = await fetch(apiUrl, {
+        headers: { accept: "application/json", "user-agent": "CINORA/2.0 (legal media discovery)" }
+      });
+      if (!response.ok) throw new Error("Commons API failed");
+      const data = await response.json();
+      const pages = Array.isArray(data.query?.pages) ? data.query.pages : [];
+      const results = pages.map(page => {
+        const info = Array.isArray(page.imageinfo) ? page.imageinfo[0] : null;
+        const mediaUrl = info?.url || "";
+        let media;
+        try { media = new URL(mediaUrl); } catch { return null; }
+        if (media.protocol !== "https:" || media.hostname !== "upload.wikimedia.org" ||
+            !media.pathname.startsWith("/wikipedia/commons/") ||
+            !/\\.(mp4|m4v|webm|ogv)$/i.test(media.pathname)) return null;
+        const meta = info.extmetadata || {};
+        const licenseUrl = String(meta.LicenseUrl?.value || "");
+        if (!isAllowedArchiveLicense(licenseUrl)) return null;
+        const title = String(page.title || "").replace(/^File:/, "");
+        const description = String(meta.ImageDescription?.value || "")
+          .replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 1000);
+        const year = String(meta.DateTimeOriginal?.value || meta.DateTime?.value || "").slice(0, 4);
+        return {
+          id: "commons:" + String(page.pageid),
+          title: title.slice(0, 240),
+          description,
+          year,
+          license_url: licenseUrl,
+          source: "wikimedia_commons",
+          source_name: "Wikimedia Commons",
+          source_url: String(info.descriptionurl || ("https://commons.wikimedia.org/wiki/" + encodeURIComponent(page.title))),
+          direct_url: media.href,
+          stream_url: media.href,
+          playback_type: "direct_file",
+          availability: "available"
+        };
+      }).filter(Boolean).slice(0, 12);
+      const result = json({
+        results,
+        source: "wikimedia_commons",
+        notice: "Показаны только видеофайлы с проверяемой лицензией Public Domain или разрешённой Creative Commons."
+      });
+      await caches.default.put(cacheKey, result.clone());
+      return result;
+    } catch {
+      return json({ detail: "Не удалось выполнить поиск Wikimedia Commons. Попробуйте позже." }, 502);
+    }
+  }
+
   if (request.method === "GET" && path === "/api/v1/public-domain/search") {
     const query = (url.searchParams.get("q") || "").trim();
     const genre = (url.searchParams.get("genre") || "").trim().toLowerCase();
