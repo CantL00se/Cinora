@@ -1,0 +1,26 @@
+name: CINORA Cloudflare Deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply database migrations and deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: cloudflare
+          command: d1 migrations apply CINORA_DB --remote && deploy
+          secrets: |
+            TMDB_API_KEY
+            JWT_SECRET
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          JWT_SECRET: ${{ secrets.CINORA_JWT_SECRET }}
