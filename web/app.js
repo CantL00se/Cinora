@@ -2,11 +2,58 @@ const API = "/api/v1";
 const grid = document.querySelector("#grid");
 const statusEl = document.querySelector("#status");
 const titleEl = document.querySelector("#catalogTitle");
+const authButton = document.querySelector("#authOpen");
+const detailsDialog = document.querySelector("#details");
 const tabs = [...document.querySelectorAll(".nav-tab")];
 let currentKind = "movie";
 let searchQuery = "";
 
 const poster = path => path ? `https://image.tmdb.org/t/p/w500${path}` : "";
+function showDetails(item) {
+  const kind = item.media_type === "tv" || currentKind === "tv" ? "tv" : "movie";
+  const id = Number(item.id);
+  if (!Number.isSafeInteger(id) || id < 1) return;
+  const body = document.querySelector("#detailsBody");
+  body.textContent = "Загрузка информации…";
+  detailsDialog.showModal();
+  fetch(API + "/catalog/detail?kind=" + kind + "&id=" + id)
+    .then(async response => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Не удалось загрузить информацию");
+      body.replaceChildren();
+      const wrap = document.createElement("div"); wrap.className = "detail-layout";
+      if (data.backdrop_path || data.poster_path) {
+        const image = document.createElement("img"); image.className = "detail-poster";
+        image.src = poster(data.backdrop_path || data.poster_path); image.alt = data.title || data.name || "Постер";
+        wrap.append(image);
+      }
+      const info = document.createElement("div");
+      const heading = document.createElement("h2"); heading.textContent = data.title || data.name || "Без названия";
+      const overview = document.createElement("p"); overview.textContent = data.overview || "Описание пока отсутствует.";
+      const meta = document.createElement("p");
+      const year = (data.release_date || data.first_air_date || "").slice(0, 4);
+      const rating = data.vote_average ? "★ " + Number(data.vote_average).toFixed(1) : "";
+      const genres = Array.isArray(data.genres) ? data.genres.map(g => g.name).join(" · ") : "";
+      meta.textContent = [year, rating, genres].filter(Boolean).join("  •  ");
+      info.append(heading, meta, overview); wrap.append(info); body.append(wrap);
+    })
+    .catch(error => { body.textContent = error.message; });
+}
+document.querySelector("#detailsClose").addEventListener("click", () => detailsDialog.close());
+detailsDialog.addEventListener("click", event => { if (event.target === detailsDialog) detailsDialog.close(); });
+async function refreshAccount() {
+  const token = localStorage.getItem("cinora_token");
+  if (!token) { authButton.textContent = "Войти"; return; }
+  try {
+    const response = await fetch(API + "/me", { headers: { Authorization: "Bearer " + token } });
+    if (!response.ok) throw new Error("Сессия истекла");
+    const user = await response.json(); authButton.textContent = user.email || "Аккаунт"; authButton.title = "Нажмите, чтобы выйти";
+  } catch { localStorage.removeItem("cinora_token"); authButton.textContent = "Войти"; authButton.title = ""; }
+}
+authButton.addEventListener("click", () => {
+  if (!localStorage.getItem("cinora_token")) return;
+  if (confirm("Выйти из аккаунта CINORA?")) { localStorage.removeItem("cinora_token"); authButton.textContent = "Войти"; authButton.title = ""; }
+});
 
 function card(item) {
   const title = item.title || item.name || "Без названия";
@@ -28,6 +75,12 @@ function card(item) {
   const p = document.createElement("p");
   p.textContent = date;
   el.append(img, h, p);
+  el.tabIndex = 0;
+  el.setAttribute("role", "button");
+  el.setAttribute("aria-label", "Подробнее: " + title);
+  const open = () => showDetails(item);
+  el.addEventListener("click", open);
+  el.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });
   return el;
 }
 
@@ -106,6 +159,7 @@ document.querySelector("#authForm").addEventListener("submit", async event => {
     if (!response.ok) throw new Error(data.detail || "Не удалось выполнить вход");
     localStorage.setItem("cinora_token", data.access_token);
     message.textContent = register ? "Аккаунт создан. Вы вошли в CINORA." : "Вы вошли в CINORA.";
+    await refreshAccount();
     setTimeout(() => dialog.close(), 700);
   } catch (error) {
     message.textContent = error.message || "Ошибка соединения";
@@ -114,4 +168,5 @@ document.querySelector("#authForm").addEventListener("submit", async event => {
   }
 });
 
+refreshAccount();
 loadCatalog();
