@@ -1,3 +1,16 @@
+export const FREE_SOURCES = Object.freeze([
+  { id: "akiba_anime", name: "AKIBA ANIME", category: "anime", access: "Бесплатный линейный канал с рекламой; не видео по запросу", url: "https://akiba-anime.de/empfang/", requires_account: false },
+  { id: "pluto_tv", name: "Pluto TV", category: "films_series", access: "Бесплатно с рекламой; фильмы, сериалы и телеканалы", url: "https://pluto.tv/de", requires_account: false },
+  { id: "rakuten_tv", name: "Rakuten TV Free", category: "films_series", access: "Бесплатный раздел с рекламой; часть каталога платная", url: "https://www.rakuten.tv/de", requires_account: false },
+  { id: "plex", name: "Plex", category: "films_series", access: "Бесплатные фильмы и сериалы с рекламой", url: "https://watch.plex.tv/", requires_account: false },
+  { id: "netzkino", name: "Netzkino", category: "films", access: "Бесплатные фильмы с рекламой", url: "https://www.netzkino.de/", requires_account: false },
+  { id: "ard", name: "ARD Mediathek", category: "films_series", access: "Бесплатные фильмы и сериалы; каталог меняется", url: "https://www.ardmediathek.de/", requires_account: false },
+  { id: "zdf", name: "ZDF", category: "films_series", access: "Бесплатные фильмы и сериалы; каталог меняется", url: "https://www.zdf.de/", requires_account: false },
+  { id: "arte", name: "ARTE", category: "films_series", access: "Бесплатные фильмы, сериалы и документальные проекты", url: "https://www.arte.tv/de/", requires_account: false },
+  { id: "joyn", name: "Joyn", category: "films_series", access: "Есть бесплатный раздел с рекламой; часть каталога платная", url: "https://www.joyn.de/", requires_account: false },
+  { id: "filmfriend", name: "filmfriend", category: "films_series", access: "Бесплатно при наличии читательского билета участвующей библиотеки", url: "https://www.filmfriend.de/", requires_account: true }
+]);
+
 export const SOURCE_REGISTRY = Object.freeze([
   {
     id: "internet_archive",
