@@ -89,6 +89,31 @@ jobs:
           }
           EOF
 
+      - name: Audit Android project configuration
+        shell: bash
+        working-directory: ${{ runner.temp }}/cinora-source/CINORA
+        run: |
+          set -e
+          echo "=== Project file inventory ==="
+          find . -maxdepth 5 -type f \( -name '*.gradle' -o -name '*.gradle.kts' -o -name 'gradle.properties' -o -name 'libs.versions.toml' -o -name 'AndroidManifest.xml' \) -print | sort
+          echo "=== Gradle configuration contents ==="
+          while IFS= read -r f; do
+            echo "--- $f"
+            sed -n '1,260p' "$f"
+          done < <(find . -maxdepth 5 -type f \( -name '*.gradle' -o -name '*.gradle.kts' -o -name 'gradle.properties' -o -name 'libs.versions.toml' \) | sort)
+          echo "=== Android manifests ==="
+          while IFS= read -r f; do
+            echo "--- $f"
+            sed -n '1,260p' "$f"
+          done < <(find . -name AndroidManifest.xml -type f | sort)
+          echo "=== Source inventory ==="
+          find app/src -type f | sort
+          echo "=== Kotlin/Java source statistics ==="
+          printf 'Kotlin files: '; find . -name '*.kt' | wc -l
+          printf 'Java files: '; find . -name '*.java' | wc -l
+          echo "=== Compatibility flags and legacy repository scan ==="
+          grep -RInE 'jcenter\(\)|mavenLocal\(\)|compileSdk|targetSdk|minSdk|kotlinCompilerExtensionVersion|composeOptions|kapt\(|annotationProcessor|buildFeatures|abiFilters|ndkVersion' --include='*.gradle' --include='*.gradle.kts' --include='*.properties' . || true
+
       - name: Build debug APK
         working-directory: ${{ runner.temp }}/cinora-source/CINORA
         run: gradle --no-daemon --init-script "$RUNNER_TEMP/cinora-compat.init.gradle" clean assembleDebug
