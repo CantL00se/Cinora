@@ -73,6 +73,13 @@ jobs:
           fi
           echo "Project prepared at $PROJECT"
 
+      - name: Upload prepared source for integration review
+        uses: actions/upload-artifact@v4
+        with:
+          name: CINORA-prepared-source
+          path: ${{ runner.temp }}/cinora-source/CINORA
+          if-no-files-found: error
+
       - name: Align compatible transitive libraries
         shell: bash
         run: |
