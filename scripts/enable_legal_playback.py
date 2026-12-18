@@ -49,18 +49,26 @@ fun isAllowedArchiveLicenseUrl(value: String): Boolean {
     return source
 
 def api(source):
-    if "searchPublicDomain" in source:
-        return source
     anchor = '    @GET("search/person")'
     if anchor not in source:
         raise SystemExit("TMDB API insertion anchor missing")
-    method = '''    @GET("/api/v1/public-domain/search")
+    if "searchPublicDomain" not in source:
+        method = '''    @GET("/api/v1/public-domain/search")
     suspend fun searchPublicDomain(
         @Query("q") query: String
     ): ArchiveSearchResponse
 
 '''
-    return source.replace(anchor, method + anchor, 1)
+        source = source.replace(anchor, method + anchor, 1)
+    if "searchCommonsVideos" not in source:
+        method = '''    @GET("/api/v1/commons/search")
+    suspend fun searchCommonsVideos(
+        @Query("q") query: String
+    ): ArchiveSearchResponse
+
+'''
+        source = source.replace(anchor, method + anchor, 1)
+    return source
 
 def repository(source):
     old_country = '''        val country = java.util.Locale.getDefault().country.uppercase().ifBlank { "US" }'''
@@ -72,12 +80,11 @@ def repository(source):
     old_license_check = '''                film.licenseUrl.startsWith("https://creativecommons.org/")'''
     if old_license_check in source:
         source = source.replace(old_license_check, "                isAllowedArchiveLicenseUrl(film.licenseUrl)")
-    if "suspend fun searchArchiveFilms" in source:
-        return source
     anchor = "    suspend fun watchOptions(item: CatalogItem): Pair<String, List<WatchOption>> {"
     if anchor not in source:
         raise SystemExit("Repository insertion anchor missing")
-    method = '''    suspend fun searchArchiveFilms(query: String): List<ArchiveFilm> {
+    if "suspend fun searchArchiveFilms" not in source:
+        method = '''    suspend fun searchArchiveFilms(query: String): List<ArchiveFilm> {
         val normalized = query.trim().take(100)
         if (normalized.isBlank()) return emptyList()
         return api.searchPublicDomain(normalized).results.filter { film ->
@@ -90,7 +97,23 @@ def repository(source):
     }
 
 '''
-    return source.replace(anchor, method + anchor, 1)
+        source = source.replace(anchor, method + anchor, 1)
+    if "suspend fun searchCommonsVideos" not in source:
+        method = '''    suspend fun searchCommonsVideos(query: String): List<ArchiveFilm> {
+        val normalized = query.trim().take(100)
+        if (normalized.isBlank()) return emptyList()
+        return api.searchCommonsVideos(normalized).results.filter { film ->
+            val uri = android.net.Uri.parse(film.directUrl)
+            uri.scheme == "https" &&
+                uri.host == "upload.wikimedia.org" &&
+                uri.path.orEmpty().startsWith("/wikipedia/commons/") &&
+                isAllowedArchiveLicenseUrl(film.licenseUrl)
+        }
+    }
+
+'''
+        source = source.replace(anchor, method + anchor, 1)
+    return source
 
 def viewmodel(source):
     if "archiveFilms: List<ArchiveFilm>" not in source:
@@ -104,7 +127,10 @@ def viewmodel(source):
             "    val watchLoading: Boolean = false,\n"
             "    val archiveFilms: List<ArchiveFilm> = emptyList(),\n"
             "    val archiveLoading: Boolean = false,\n"
-            "    val archiveError: String? = null,",
+            "    val archiveError: String? = null,\n"
+            "    val commonsFilms: List<ArchiveFilm> = emptyList(),\n"
+            "    val commonsLoading: Boolean = false,\n"
+            "    val commonsError: String? = null,",
             1
         )
     start = source.index("    fun loadWatchOptions(item: CatalogItem) {")
@@ -118,7 +144,10 @@ def viewmodel(source):
                     watchRegion = "",
                     archiveLoading = true,
                     archiveFilms = emptyList(),
-                    archiveError = null
+                    archiveError = null,
+                    commonsLoading = true,
+                    commonsFilms = emptyList(),
+                    commonsError = null
                 )
             }
             try {
@@ -129,6 +158,17 @@ def viewmodel(source):
                     it.copy(
                         archiveLoading = false,
                         archiveError = e.localizedMessage ?: "Не удалось выполнить поиск в Internet Archive"
+                    )
+                }
+            }
+            try {
+                val videos = repository.searchCommonsVideos(item.title)
+                _state.update { it.copy(commonsFilms = videos, commonsLoading = false) }
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        commonsLoading = false,
+                        commonsError = e.localizedMessage ?: "Не удалось выполнить поиск Wikimedia Commons"
                     )
                 }
             }
@@ -204,6 +244,30 @@ def ui(source):
                                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(film.sourceUrl)))
                                             }
                                         }) { Text("Страница и права") }
+                                    }
+                                }
+                            }
+                            Text("Дополнительные открытые видео — Wikimedia Commons", color = Accent, fontWeight = FontWeight.SemiBold)
+                            if (state.commonsLoading) {
+                                CircularProgressIndicator()
+                                Text("Ищем видео с открытой лицензией…")
+                            }
+                            state.commonsError?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp) }
+                            state.commonsFilms.forEach { film ->
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(film.title, color = TextMain, fontWeight = FontWeight.SemiBold)
+                                    Text("Wikimedia Commons · открытая лицензия", color = TextMuted, fontSize = 11.sp)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = {
+                                            playback = PlaybackRequest(providerItem.copy(title = film.title), film.directUrl, 0L)
+                                            sourcePickerFor = null
+                                        }) { Text("Смотреть") }
+                                        TextButton(onClick = {
+                                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(film.sourceUrl))) }
+                                        }) { Text("Лицензия и источник") }
                                     }
                                 }
                             }
