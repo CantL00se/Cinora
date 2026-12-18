@@ -65,6 +65,87 @@ jobs:
         run: |
           unzip -o CINORA-2.0.0-source.zip -d "$RUNNER_TEMP/cinora-source"
           test -f "$RUNNER_TEMP/cinora-source/CINORA/settings.gradle.kts"
+          PLAYER_SCREEN="$RUNNER_TEMP/cinora-source/CINORA/app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
+          if [ -f "$PLAYER_SCREEN" ] && ! grep -q '^import androidx.compose.ui.input.key.nativeKeyEvent"$RUNNER_TEMP/cinora-source/CINORA/app/build.gradle.kts"
+          sed -i \
+            -e 's/compileSdk = 37/compileSdk = 36/' \
+            -e 's/targetSdk = 37/targetSdk = 36/' \
+            -e 's/compose-bom:2026.12.00/compose-bom:2025.12.00/' \
+            -e 's/activity-compose:1.13.0/activity-compose:1.12.2/' \
+            -e 's/activity-ktx:1.13.0/activity-ktx:1.12.2/' \
+            "$APP_BUILD"
+          printf '\nandroid.builtInKotlin=false\nandroid.newDsl=false\n' >> "$RUNNER_TEMP/cinora-source/CINORA/gradle.properties"
+          echo "Using legacy external Kotlin/KAPT plugins with AGP 9 compatibility flags."
+
+      - name: Align library versions with Android API 36 and Kotlin 2.3
+        run: |
+          cat > "$RUNNER_TEMP/cinora-compat.init.gradle" <<'EOF'
+          settingsEvaluated { settings ->
+            settings.dependencyResolutionManagement.repositories {
+              maven { url = uri("https://dl.google.com/dl/android/maven2") }
+            }
+          }
+          allprojects {
+            configurations.configureEach {
+              resolutionStrategy.eachDependency { details ->
+                def g = details.requested.group ?: ""
+                def n = details.requested.name ?: ""
+                if (g == "org.jetbrains.kotlin" && n.startsWith("kotlin-stdlib")) {
+                  details.useVersion("2.3.21")
+                  details.because("Keep Kotlin runtime metadata aligned with the Kotlin 2.3.21 compiler")
+                } else if (g == "androidx.core" && (n == "core" || n == "core-ktx")) {
+                  details.useVersion("1.17.0")
+                  details.because("Keep AndroidX Core compatible with compileSdk 36")
+                } else if (g.startsWith("androidx.lifecycle")) {
+                  details.useVersion("2.9.4")
+                  details.because("Avoid Android API 37-only Lifecycle artifacts")
+                } else if (g.startsWith("io.coil-kt.coil3")) {
+                  details.useVersion("3.3.0")
+                  details.because("Use Coil compatible with Android API 36")
+                }
+              }
+            }
+          }
+          EOF
+
+      - name: Audit Android project configuration
+        shell: bash
+        working-directory: ${{ runner.temp }}/cinora-source/CINORA
+        run: |
+          set -e
+          echo "=== Project file inventory ==="
+          find . -maxdepth 5 -type f \( -name '*.gradle' -o -name '*.gradle.kts' -o -name 'gradle.properties' -o -name 'libs.versions.toml' -o -name 'AndroidManifest.xml' \) -print | sort
+          echo "=== Gradle configuration contents ==="
+          while IFS= read -r f; do
+            echo "--- $f"
+            sed -n '1,260p' "$f"
+          done < <(find . -maxdepth 5 -type f \( -name '*.gradle' -o -name '*.gradle.kts' -o -name 'gradle.properties' -o -name 'libs.versions.toml' \) | sort)
+          echo "=== Android manifests ==="
+          while IFS= read -r f; do
+            echo "--- $f"
+            sed -n '1,260p' "$f"
+          done < <(find . -name AndroidManifest.xml -type f | sort)
+          echo "=== Source inventory ==="
+          find app/src -type f | sort
+          echo "=== Kotlin/Java source statistics ==="
+          printf 'Kotlin files: '; find . -name '*.kt' | wc -l
+          printf 'Java files: '; find . -name '*.java' | wc -l
+          echo "=== Compatibility flags and legacy repository scan ==="
+          grep -RInE 'jcenter\(\)|mavenLocal\(\)|compileSdk|targetSdk|minSdk|kotlinCompilerExtensionVersion|composeOptions|kapt\(|annotationProcessor|buildFeatures|abiFilters|ndkVersion' --include='*.gradle' --include='*.gradle.kts' --include='*.properties' . || true
+
+      - name: Build debug APK
+        working-directory: ${{ runner.temp }}/cinora-source/CINORA
+        run: gradle --no-daemon --init-script "$RUNNER_TEMP/cinora-compat.init.gradle" clean assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CINORA-debug-apk
+          path: ${{ runner.temp }}/cinora-source/CINORA/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+ "$PLAYER_SCREEN"; then
+            sed -i '/^package /a import androidx.compose.ui.input.key.nativeKeyEvent' "$PLAYER_SCREEN"
+          fi
           APP_BUILD="$RUNNER_TEMP/cinora-source/CINORA/app/build.gradle.kts"
           sed -i \
             -e 's/compileSdk = 37/compileSdk = 36/' \
