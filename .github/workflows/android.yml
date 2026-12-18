@@ -74,6 +74,31 @@ jobs:
             echo "===== Compose dependencies ====="
             grep -nE 'compose|activity|lifecycle' "$APP_BUILD" || true
           fi
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("app/src/main/java/ru/lumen/tv/data/AppRepository.kt")
+          source = path.read_text()
+          source = source.replace(
+              'val token = BuildConfig.TMDB_ACCESS_TOKEN.trim()',
+              'val token = ""'
+          )
+          source = source.replace(
+              'baseUrl("https://api.themoviedb.org/3/")',
+              'baseUrl("https://cinora.mkrasnov625.workers.dev/api/v1/tmdb/")'
+          )
+          source, count = re.subn(
+              r'    private fun requireTmdbToken\\(\\) \\{.*?\\n    \\}',
+              '    private fun requireTmdbToken() { /* TMDB is accessed through the CINORA API. */ }',
+              source,
+              count=1,
+              flags=re.S
+          )
+          if count != 1:
+              raise SystemExit("Could not patch Android TMDB token guard")
+          path.write_text(source)
+          print("Android catalog now uses the CINORA Cloudflare API.")
+          PY
           echo "Project prepared at $PROJECT"
 
       - name: Upload prepared source for integration review
