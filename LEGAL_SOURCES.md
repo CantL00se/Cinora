@@ -46,6 +46,8 @@ Search filters are optional except q. quality is a metadata filter, not a comman
 cloudflare/src/source-registry.mjs contains name, type, base_url, api_key_env, license_policy, allowed, enabled, and playback.
 
 - Internet Archive is enabled with a strict license allowlist.
+- The Germany free-catalog endpoint `GET /api/v1/sources/free?region=DE` lists official destinations: AKIBA ANIME, Pluto TV, Rakuten TV Free, Plex, Netzkino, ARD Mediathek, ZDF, ARTE, Joyn, and filmfriend. These are destination links, not embedded streams; each provider decides title availability and playback.
+- AKIBA ANIME is a free ad-supported linear anime channel, not an on-demand catalog.
 - YouTube is present but disabled. It must remain disabled until an official API integration, channel/content rights checks, quota handling, and compliant YouTube embedded playback are implemented.
 - TMDB is a metadata/discovery integration, not a playback source.
 - Ad-supported providers shown by TMDB are external destinations only; CINORA does not scrape or embed their protected streams.
