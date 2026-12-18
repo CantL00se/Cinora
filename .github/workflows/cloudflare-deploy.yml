@@ -17,8 +17,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: cloudflare
-          preCommands: npx wrangler d1 migrations apply cinora-db --remote
-          command: deploy
+          command: deploy && wrangler d1 migrations apply cinora-db --remote
           secrets: |
             TMDB_API_KEY
             JWT_SECRET
