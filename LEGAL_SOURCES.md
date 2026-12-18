@@ -2,11 +2,11 @@
 
 ## Current implementation
 
-- Client surfaces: Web and Android TV app. The current source-player implementation in this change is Web-only.
+- Client surfaces: Web and Android TV app. Both clients use the same licensed Internet Archive search endpoint; Android plays an approved direct MP4/M4V/WebM file in its Media3 player, while Web uses the official Archive embed.
 - API: Cloudflare Worker (cloudflare/src/index.js).
 - Metadata/catalog: TMDB. TMDB metadata and Watch Providers are discovery information, not video streams or proof of a title's license.
 - Database: Cloudflare D1 for accounts. Search metadata is cached at the Cloudflare edge; no personal identifiers or search terms are written to logs.
-- Playback: official Internet Archive embed (https://archive.org/embed/{identifier}).
+- Playback: official Internet Archive embed (Web) and canonical archive.org file URL in Android Media3 after the Worker license gate.
 
 ## Request flow
 
@@ -15,8 +15,8 @@
 3. Worker fetches each candidate's item metadata.
 4. Candidate is rejected unless mediatype is movies, licenseurl is on the explicit allowlist, and a supported video file is present.
 5. Optional year, subject/genre, and minimum-quality metadata filters are applied.
-6. Only the normalized result is returned. The client independently checks that the playback URL is HTTPS and its host/path are archive.org/embed/....
-7. The user plays the item in the official Archive embed and can open the item and license pages.
+6. The Worker selects a supported MP4/M4V/WebM file from the already license-checked item and returns its canonical archive.org download URL, alongside the official embed URL.
+7. Android independently validates HTTPS, archive.org host, /download/ path, and the Creative Commons license URL before offering playback in Media3. Web continues to use the official Archive embed. Both clients expose the item and license pages.
 
 ## Endpoints
 
