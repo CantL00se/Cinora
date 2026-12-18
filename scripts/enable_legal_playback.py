@@ -219,6 +219,28 @@ def ui(source):
                                     }
                                 }
                             }
+                            Text("Бесплатные официальные каталоги", color = Accent, fontWeight = FontWeight.SemiBold)
+                            listOf(
+                                Triple("AKIBA ANIME", "https://akiba-anime.de/empfang/", "Бесплатный аниме-канал 24/7 с рекламой"),
+                                Triple("Pluto TV", "https://pluto.tv/de", "Фильмы, сериалы и каналы бесплатно с рекламой"),
+                                Triple("Rakuten TV Free", "https://www.rakuten.tv/de", "Бесплатный раздел; часть каталога платная"),
+                                Triple("Plex", "https://watch.plex.tv/", "Бесплатные фильмы и сериалы с рекламой"),
+                                Triple("Netzkino", "https://www.netzkino.de/", "Бесплатные фильмы с рекламой"),
+                                Triple("ARD Mediathek", "https://www.ardmediathek.de/", "Бесплатные фильмы и сериалы"),
+                                Triple("ZDF", "https://www.zdf.de/", "Бесплатные фильмы и сериалы"),
+                                Triple("ARTE", "https://www.arte.tv/de/", "Бесплатные фильмы и сериалы"),
+                                Triple("Joyn", "https://www.joyn.de/", "Есть бесплатный раздел; часть каталога платная"),
+                                Triple("filmfriend", "https://www.filmfriend.de/", "Бесплатно с читательским билетом участвующей библиотеки")
+                            ).forEach { source ->
+                                TextButton(onClick = {
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(source.second))) }
+                                }) {
+                                    Column {
+                                        Text(source.first, fontWeight = FontWeight.SemiBold)
+                                        Text(source.third, color = TextMuted, fontSize = 12.sp)
+                                    }
+                                }
+                            }
                             if (!state.archiveLoading && state.archiveFilms.isEmpty() &&
                                 !state.watchLoading && state.watchOptions.isEmpty()
                             ) {
