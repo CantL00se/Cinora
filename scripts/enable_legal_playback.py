@@ -62,7 +62,7 @@ def repository(source):
             uri.scheme == "https" &&
                 uri.host == "archive.org" &&
                 uri.path.orEmpty().startsWith("/download/") &&
-                film.licenseUrl.startsWith("https://creativecommons.org/")
+                isAllowedArchiveLicenseUrl(film.licenseUrl)
         }
     }
 
