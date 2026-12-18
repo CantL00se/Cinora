@@ -62,10 +62,25 @@ function showDetails(item) {
           unique.forEach(item => {
             const link = document.createElement("a");
             link.className = "provider-link";
-            link.href = region.link || "https://www.themoviedb.org/";
+            const providerName = String(item.provider_name || "");
+            const providerDomains = [
+              [/plex/i, "watch.plex.tv"],
+              [/pluto/i, "pluto.tv"],
+              [/netzkino/i, "netzkino.de"],
+              [/arte/i, "arte.tv"],
+              [/ard/i, "ardmediathek.de"],
+              [/zdf/i, "zdf.de"],
+              [/filmfriend/i, "filmfriend.de"],
+              [/internet archive/i, "archive.org"]
+            ];
+            const matchedProvider = providerDomains.find(([pattern]) => pattern.test(providerName));
+            const titleForSearch = data.title || data.name || "";
+            link.href = matchedProvider
+              ? "https://www.google.com/search?q=" + encodeURIComponent("site:" + matchedProvider[1] + " " + titleForSearch)
+              : (region.link || "https://www.themoviedb.org/");
             link.target = "_blank";
             link.rel = "noopener noreferrer";
-            link.textContent = item.provider_name + " · " + (freeItems.some(x => x.provider_id === item.provider_id) ? "бесплатно" : "с рекламой");
+            link.textContent = "Найти " + providerName + " · " + (freeItems.some(x => x.provider_id === item.provider_id) ? "бесплатно" : "с рекламой");
             providers.append(link);
           });
           const note = document.createElement("small");
