@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "server/**"
+      - "cloudflare/**"
       - "web/**"
       - "deploy/**"
       - "docker-compose.yml"
@@ -32,6 +33,10 @@ jobs:
         run: pip install -r server/requirements.txt
       - name: Compile Python sources
         run: python -m compileall -q server/app
+      - name: Validate Cloudflare Worker and config
+        run: |
+          node --check cloudflare/src/index.js
+          node -e "JSON.parse(require('fs').readFileSync('cloudflare/wrangler.jsonc', 'utf8'))"
       - name: Validate Compose configuration
         env:
           POSTGRES_PASSWORD: validation-only-password
