@@ -290,3 +290,5 @@ jobs:
 # Manual validation trigger: Android build workflow.
 
 # Rebuild after legal-license validation correction.
+
+# Rebuild after adding Wikimedia Commons and expanded official free sources.
