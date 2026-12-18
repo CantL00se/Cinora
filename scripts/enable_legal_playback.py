@@ -63,6 +63,9 @@ def api(source):
     return source.replace(anchor, method + anchor, 1)
 
 def repository(source):
+    old_license_check = '''                film.licenseUrl.startsWith("https://creativecommons.org/")'''
+    if old_license_check in source:
+        source = source.replace(old_license_check, "                isAllowedArchiveLicenseUrl(film.licenseUrl)")
     if "suspend fun searchArchiveFilms" in source:
         return source
     anchor = "    suspend fun watchOptions(item: CatalogItem): Pair<String, List<WatchOption>> {"
