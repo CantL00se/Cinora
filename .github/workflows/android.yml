@@ -286,3 +286,5 @@ jobs:
           if-no-files-found: error
 
 # Manual validation trigger: Android build workflow.
+
+# Rebuild after legal-license validation correction.
