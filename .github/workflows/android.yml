@@ -59,6 +59,7 @@ jobs:
           if [ -n "$PLAYER_SCREEN" ]; then
             sed -i \
               -e '/^import androidx.compose.ui.input.key.nativeKeyEvent$/d' \
+              -e '/^import androidx.compose.ui.input.key.KeyEventType$/a\import androidx.compose.ui.input.key.key' \
               -e 's/event\.nativeKeyEvent\.keyCode/event.key.keyCode.toInt()/g' \
               "$PLAYER_SCREEN"
           fi
