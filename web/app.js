@@ -49,50 +49,125 @@ function showDetails(item) {
       archiveSection.className = "provider-section archive-section";
       const archiveTitle = document.createElement("h3");
       archiveTitle.textContent = "Бесплатное видео в CINORA";
+      const archiveWarning = document.createElement("p");
+      archiveWarning.className = "license-warning";
+      archiveWarning.textContent = "Контент предоставлен официальными бесплатными источниками. Если источник не прошёл проверку лицензии, контент не отображается";
       const archiveStatus = document.createElement("p");
-      archiveStatus.textContent = "Ищем фильмы с открытой лицензией в Internet Archive…";
+      archiveStatus.textContent = "Ищем фильмы с подтверждённой открытой лицензией в Internet Archive…";
+      const archiveFilters = document.createElement("form");
+      archiveFilters.className = "archive-filters";
+      const yearFilter = document.createElement("input");
+      yearFilter.type = "number";
+      yearFilter.min = "1880";
+      yearFilter.max = "2100";
+      yearFilter.placeholder = "Год";
+      yearFilter.setAttribute("aria-label", "Год выпуска");
+      const genreFilter = document.createElement("input");
+      genreFilter.type = "text";
+      genreFilter.maxLength = 60;
+      genreFilter.placeholder = "Жанр / тема";
+      genreFilter.setAttribute("aria-label", "Жанр или тема");
+      const qualityFilter = document.createElement("select");
+      qualityFilter.setAttribute("aria-label", "Минимальное качество в метаданных");
+      [["any", "Любое качество"], ["480", "От 480p"], ["720", "От 720p"], ["1080", "От 1080p"]]
+        .forEach(([value, label]) => {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          qualityFilter.append(option);
+        });
+      const filterButton = document.createElement("button");
+      filterButton.type = "submit";
+      filterButton.textContent = "Применить";
+      archiveFilters.append(yearFilter, genreFilter, qualityFilter, filterButton);
       const archiveResults = document.createElement("div");
       archiveResults.className = "archive-results";
       const player = document.createElement("div");
       player.className = "cinora-player";
-      archiveSection.append(archiveTitle, archiveStatus, archiveResults, player);
+      archiveSection.append(archiveTitle, archiveWarning, archiveFilters, archiveStatus, archiveResults, player);
       info.append(archiveSection);
       wrap.append(info); body.append(wrap);
-      fetch(API + "/public-domain/search?q=" + encodeURIComponent(data.title || data.name || ""))
-        .then(async response => {
+
+      async function loadArchiveResults() {
+        archiveStatus.textContent = "Проверяем источник и лицензию…";
+        archiveResults.replaceChildren();
+        player.replaceChildren();
+        const params = new URLSearchParams({ q: data.title || data.name || "" });
+        if (yearFilter.value) params.set("year", yearFilter.value);
+        if (genreFilter.value.trim()) params.set("genre", genreFilter.value.trim());
+        if (qualityFilter.value !== "any") params.set("quality", qualityFilter.value);
+        try {
+          const response = await fetch(API + "/public-domain/search?" + params.toString());
           const result = await response.json();
           if (!response.ok) throw new Error(result.detail || "Поиск архива недоступен");
-          archiveResults.replaceChildren();
-          if (!result.results || !result.results.length) {
-            archiveStatus.textContent = "Подходящих фильмов с указанной открытой лицензией не найдено.";
+          if (!Array.isArray(result.results) || !result.results.length) {
+            archiveStatus.textContent = "Подходящих видео с разрешённой лицензией и выбранными фильтрами не найдено.";
             return;
           }
-          archiveStatus.textContent = "Архивные видео с открытой лицензией. Проверьте условия на странице источника.";
+          archiveStatus.textContent = "Найдено: " + result.results.length + ". Воспроизведение выполняется официальным плеером источника.";
           result.results.forEach(item => {
+            const card = document.createElement("article");
+            card.className = "archive-result";
             const play = document.createElement("button");
             play.type = "button";
             play.className = "archive-play";
-            play.textContent = "▶ " + item.title + (item.year ? " (" + item.year + ")" : "");
+            const qualities = Array.isArray(item.quality) ? item.quality.join(", ") : "качество источника";
+            play.textContent = "▶ " + item.title + (item.year ? " (" + item.year + ")" : "") + " · " + qualities;
             play.addEventListener("click", () => {
+              let stream;
+              try { stream = new URL(item.stream_url); } catch { return; }
+              if (stream.protocol !== "https:" || stream.hostname !== "archive.org" || !stream.pathname.startsWith("/embed/")) {
+                archiveStatus.textContent = "Источник не прошёл проверку адреса воспроизведения.";
+                return;
+              }
               player.replaceChildren();
               const frame = document.createElement("iframe");
-              frame.src = item.embed_url;
-              frame.title = "Воспроизведение: " + item.title;
+              frame.src = stream.href;
+              frame.title = "Официальное воспроизведение: " + item.title;
               frame.allow = "autoplay; fullscreen; picture-in-picture";
               frame.allowFullscreen = true;
-              frame.referrerPolicy = "no-referrer";
+              frame.referrerPolicy = "strict-origin-when-cross-origin";
               player.append(frame);
               const source = document.createElement("a");
-              source.href = "https://archive.org/details/" + encodeURIComponent(item.identifier);
+              source.href = item.source_url;
               source.target = "_blank";
               source.rel = "noopener noreferrer";
-              source.textContent = "Открыть источник и лицензию";
-              player.append(source);
+              source.textContent = "Открыть страницу источника";
+              const license = document.createElement("a");
+              license.href = item.license_url;
+              license.target = "_blank";
+              license.rel = "noopener noreferrer";
+              license.textContent = "Условия лицензии";
+              player.append(source, license);
+              const qualityNote = document.createElement("small");
+              qualityNote.textContent = "Доступные варианты качества указаны по метаданным. Фактическое качество и выбор потока контролирует плеер Internet Archive.";
+              player.append(qualityNote);
             });
-            archiveResults.append(play);
+            const meta = document.createElement("p");
+            meta.className = "archive-result-meta";
+            meta.textContent = [
+              item.source_name,
+              item.year,
+              Array.isArray(item.language) ? item.language.join(", ") : "",
+              Array.isArray(item.genres) ? item.genres.slice(0, 3).join(", ") : ""
+            ].filter(Boolean).join(" · ");
+            const licenseLink = document.createElement("a");
+            licenseLink.href = item.license_url;
+            licenseLink.target = "_blank";
+            licenseLink.rel = "noopener noreferrer";
+            licenseLink.textContent = "Лицензия: " + item.license;
+            card.append(play, meta, licenseLink);
+            archiveResults.append(card);
           });
-        })
-        .catch(error => { archiveStatus.textContent = error.message || "Архив временно недоступен."; });
+        } catch (error) {
+          archiveStatus.textContent = error.message || "Архив временно недоступен.";
+        }
+      }
+      archiveFilters.addEventListener("submit", event => {
+        event.preventDefault();
+        loadArchiveResults();
+      });
+      loadArchiveResults();
       try {
         const response = await fetch(API + "/tmdb/" + kind + "/" + id + "/watch/providers");
         const providerData = await response.json();
