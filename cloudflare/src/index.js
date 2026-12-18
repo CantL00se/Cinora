@@ -1,4 +1,4 @@
-import { SOURCE_REGISTRY, isAllowedArchiveLicense } from "./source-registry.mjs";
+import { SOURCE_REGISTRY, FREE_SOURCES, isAllowedArchiveLicense } from "./source-registry.mjs";
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
@@ -103,6 +103,16 @@ async function handleApi(request, env) {
   const path = url.pathname;
   if (request.method === "GET" && path === "/api/v1/health") {
     return json({ status: "ok", service: "cinora-api", platform: "cloudflare" });
+  }
+
+  if (request.method === "GET" && path === "/api/v1/sources/free") {
+    const region = (url.searchParams.get("region") || "DE").trim().toUpperCase();
+    if (region !== "DE") return json({ region, sources: [], notice: "Для этого региона каталог пока не настроен." });
+    return json({
+      region,
+      sources: FREE_SOURCES,
+      notice: "Это каталоги официальных бесплатных разделов. Наличие конкретного фильма или серии проверяйте на площадке."
+    });
   }
 
   if (request.method === "GET" && path === "/api/v1/sources") {
