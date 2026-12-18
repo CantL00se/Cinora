@@ -38,3 +38,14 @@ dialog form{display:grid;gap:13px}
  .hero{padding:65px 0 55px}
  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.tile[role="button"]{cursor:pointer;outline-offset:4px}
+.tile[role="button"]:focus-visible{outline:2px solid #a78bfa}
+#details{width:min(94%,900px);max-height:88vh;overflow:auto}
+#details .details-content{display:grid;gap:14px}
+.detail-layout{display:grid;grid-template-columns:minmax(180px,38%) 1fr;gap:24px;align-items:start}
+.detail-poster{width:100%;max-height:440px;object-fit:cover;border-radius:12px;background:#1a1b25}
+.detail-layout h2{font-size:clamp(22px,4vw,34px);margin:8px 0 14px}
+.detail-layout p{color:#c6c6d1;line-height:1.65}
+#detailsBody{min-height:80px}
+@media(max-width:600px){.detail-layout{grid-template-columns:1fr}.detail-poster{max-height:260px;object-position:center 25%}}
