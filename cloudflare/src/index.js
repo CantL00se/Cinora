@@ -87,6 +87,45 @@ async function readToken(request, secret, db) {
   }
 }
 
+export const SOURCE_REGISTRY = Object.freeze([
+  {
+    id: "internet_archive",
+    name: "Internet Archive",
+    type: "archive_api",
+    base_url: "https://archive.org",
+    api_key_env: null,
+    license_policy: "strict_allowlist_public_domain_or_cc_by_or_cc_by_sa",
+    allowed: true,
+    enabled: true,
+    playback: "official_embed"
+  },
+  {
+    id: "youtube",
+    name: "YouTube",
+    type: "official_api",
+    base_url: "https://www.youtube.com",
+    api_key_env: "YOUTUBE_DATA_API_KEY",
+    license_policy: "official_channel_and_video_rights_required",
+    allowed: false,
+    enabled: false,
+    playback: "youtube_iframe_api_not_configured"
+  }
+]);
+
+export function isAllowedArchiveLicense(value) {
+  if (typeof value !== "string") return false;
+  const license = value.trim().toLowerCase().replace(/^http:\\/\\//, "https://").replace(/\\/+$/, "");
+  const allowed = new Set([
+    "https://creativecommons.org/publicdomain/mark/1.0",
+    "https://creativecommons.org/publicdomain/zero/1.0",
+    "https://creativecommons.org/licenses/by/4.0",
+    "https://creativecommons.org/licenses/by-sa/4.0",
+    "https://creativecommons.org/licenses/by/3.0",
+    "https://creativecommons.org/licenses/by-sa/3.0"
+  ]);
+  return allowed.has(license);
+}
+
 async function tmdb(path, params, apiKey) {
   const url = new URL(`https://api.themoviedb.org/3${path}`);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
@@ -103,40 +142,126 @@ async function handleApi(request, env) {
     return json({ status: "ok", service: "cinora-api", platform: "cloudflare" });
   }
 
+  if (request.method === "GET" && path === "/api/v1/sources") {
+    return json({
+      sources: SOURCE_REGISTRY.map(({ id, name, type, base_url, license_policy, allowed, enabled, playback }) =>
+        ({ id, name, type, base_url, license_policy, allowed, enabled, playback }))
+    });
+  }
+
   if (request.method === "GET" && path === "/api/v1/public-domain/search") {
     const query = (url.searchParams.get("q") || "").trim();
+    const genre = (url.searchParams.get("genre") || "").trim().toLowerCase();
+    const year = (url.searchParams.get("year") || "").trim();
+    const quality = (url.searchParams.get("quality") || "any").trim();
     if (!query || query.length > 100) return json({ detail: "Введите название длиной до 100 символов" }, 400);
+    if (genre.length > 60 || (year && (!/^\\d{4}$/.test(year) || Number(year) < 1880 || Number(year) > 2100)) ||
+        !["any", "480", "720", "1080"].includes(quality)) {
+      return json({ detail: "Некорректные фильтры поиска" }, 400);
+    }
+
+    const cacheKey = new Request(url.toString(), { method: "GET" });
+    const cached = await caches.default.match(cacheKey);
+    if (cached) return cached;
+
     try {
+      const safeQuery = query.replace(/[\\\\"]/g, " ").replace(/[^\\p{L}\\p{N}\\s'-]/gu, " ").replace(/\\s+/g, " ").trim();
+      if (!safeQuery) return json({ results: [], source: "internet_archive" });
       const searchUrl = new URL("https://archive.org/advancedsearch.php");
-      searchUrl.searchParams.set("q", 'title:("' + query.replace(/[\\"]/g, " ") + '") AND mediatype:movies');
+      searchUrl.searchParams.set("q", 'title:("' + safeQuery + '") AND mediatype:movies');
       searchUrl.searchParams.set("fl[]", "identifier");
       searchUrl.searchParams.append("fl[]", "title");
       searchUrl.searchParams.append("fl[]", "year");
-      searchUrl.searchParams.set("rows", "8");
+      searchUrl.searchParams.set("rows", "20");
       searchUrl.searchParams.set("output", "json");
       const searchResponse = await fetch(searchUrl, { headers: { accept: "application/json" } });
       if (!searchResponse.ok) throw new Error("Archive search failed");
       const searchData = await searchResponse.json();
       const docs = searchData.response && Array.isArray(searchData.response.docs) ? searchData.response.docs : [];
-      const checked = await Promise.all(docs.map(async item => {
-        if (!item.identifier) return null;
-        const metadataResponse = await fetch("https://archive.org/metadata/" + encodeURIComponent(item.identifier), { headers: { accept: "application/json" } });
+      const checked = await Promise.all(docs.slice(0, 20).map(async item => {
+        if (!item.identifier || !/^[a-zA-Z0-9._-]{1,120}$/.test(item.identifier)) return null;
+        const metadataResponse = await fetch("https://archive.org/metadata/" + encodeURIComponent(item.identifier), {
+          headers: { accept: "application/json" }
+        });
         if (!metadataResponse.ok) return null;
         const metadataData = await metadataResponse.json();
         const meta = metadataData.metadata || {};
-        const license = String(meta.licenseurl || meta.rights || "").toLowerCase();
-        const allowed = license.includes("publicdomain") || license.includes("creativecommons.org");
-        if (!allowed || meta.mediatype !== "movies") return null;
+        if (meta.mediatype !== "movies" || !isAllowedArchiveLicense(meta.licenseurl)) return null;
+
+        const files = Array.isArray(metadataData.files) ? metadataData.files : [];
+        const videoFiles = files.filter(file => {
+          const name = String(file.name || "").toLowerCase();
+          const format = String(file.format || "").toLowerCase();
+          return /\\.(mp4|m4v|webm|ogv)$/.test(name) ||
+            ["mpeg4", "h.264", "h264", "webm", "ogg video"].includes(format);
+        });
+        if (!videoFiles.length) return null;
+
+        const qualityOptions = [...new Set(videoFiles.map(file => {
+          const text = String(file.name || "") + " " + String(file.format || "");
+          const match = text.match(/(?:^|[^0-9])(2160|1440|1080|720|480|360)p?(?:[^0-9]|$)/i);
+          return match ? Number(match[1]) : 0;
+        }).filter(Boolean))].sort((a, b) => b - a);
+        if (quality !== "any" && !qualityOptions.some(value => value >= Number(quality))) return null;
+
+        const subjects = Array.isArray(meta.subject) ? meta.subject : (meta.subject ? [meta.subject] : []);
+        const genres = subjects.map(value => String(value).trim()).filter(Boolean).slice(0, 20);
+        if (genre && !genres.some(value => value.toLowerCase().includes(genre))) return null;
+        const itemYear = String(item.year || meta.year || "").slice(0, 4);
+        if (year && itemYear !== year) return null;
+        const subtitleFiles = files.filter(file => /\\.(srt|vtt|webvtt)$/i.test(String(file.name || ""))).slice(0, 5);
+        const language = Array.isArray(meta.language) ? meta.language : (meta.language ? [meta.language] : []);
+        const licenseUrl = String(meta.licenseurl);
+        const sourceUrl = "https://archive.org/details/" + encodeURIComponent(item.identifier);
+        const embedUrl = "https://archive.org/embed/" + encodeURIComponent(item.identifier);
+
         return {
-          identifier: item.identifier,
-          title: item.title || meta.title || item.identifier,
-          year: item.year || "",
-          license: meta.licenseurl || meta.rights || "",
-          embed_url: "https://archive.org/embed/" + encodeURIComponent(item.identifier)
+          id: "ia:" + item.identifier,
+          title: String(item.title || meta.title || item.identifier).slice(0, 240),
+          description: String(meta.description || "").replace(/<[^>]*>/g, " ").slice(0, 1200),
+          year: itemYear,
+          genres,
+          poster: null,
+          source: "internet_archive",
+          source_name: "Internet Archive",
+          source_url: sourceUrl,
+          license: licenseUrl,
+          license_url: licenseUrl,
+          stream_url: embedUrl,
+          playback_type: "official_embed",
+          quality: qualityOptions.length ? qualityOptions.map(value => value + "p") : ["source player"],
+          quality_options: qualityOptions,
+          language: language.map(value => String(value).slice(0, 40)),
+          subtitles: subtitleFiles.map(file => ({
+            name: String(file.name).slice(0, 120),
+            url: "https://archive.org/download/" + encodeURIComponent(item.identifier) + "/" +
+              String(file.name).split("/").map(encodeURIComponent).join("/")
+          })),
+          availability: "available"
         };
       }));
-      return json({ results: checked.filter(Boolean) });
+      const results = checked.filter(Boolean).slice(0, 10);
+      console.info(JSON.stringify({
+        event: "licensed_source_search",
+        source: "internet_archive",
+        result_count: results.length,
+        filtered: true
+      }));
+      const response = new Response(JSON.stringify({
+        results,
+        source: "internet_archive",
+        notice: "Права подтверждаются по метаданным источника и требуют проверки на его странице."
+      }), {
+        status: 200,
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "public, max-age=300, s-maxage=1800"
+        }
+      });
+      await caches.default.put(cacheKey, response.clone());
+      return response;
     } catch {
+      console.warn(JSON.stringify({ event: "licensed_source_search_failed", source: "internet_archive" }));
       return json({ detail: "Не удалось проверить архивные фильмы. Попробуйте позже." }, 502);
     }
   }
