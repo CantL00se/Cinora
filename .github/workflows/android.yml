@@ -234,6 +234,7 @@ jobs:
           p.write_text(s.replace(old, new, 1))
           print("Added region-aware TMDB watch-provider lookup and provider chooser.")
           PY
+          python3 "$GITHUB_WORKSPACE/scripts/redesign_ui.py" "$PROJECT"
           echo "Project prepared at $PROJECT"
 
       - name: Upload prepared source for integration review
