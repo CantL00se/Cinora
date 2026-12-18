@@ -187,6 +187,24 @@ async function handleApi(request, env) {
         const licenseUrl = String(meta.licenseurl);
         const sourceUrl = "https://archive.org/details/" + encodeURIComponent(item.identifier);
         const embedUrl = "https://archive.org/embed/" + encodeURIComponent(item.identifier);
+        // Prefer a browser/device-friendly MP4 derivative; never proxy or rewrite the media.
+        const playableFile = videoFiles
+          .filter(file => /\.(mp4|m4v|webm)$/i.test(String(file.name || "")))
+          .sort((a, b) => {
+            const score = file => {
+              const name = String(file.name || "").toLowerCase();
+              const derivative = file.source === "derivative" ? 100 : 0;
+              const mp4 = /\.(mp4|m4v)$/i.test(name) ? 30 : 0;
+              const web = /512kb|256kb|h\.264|h264|720p|480p/.test(name) ? 20 : 0;
+              const size = Number(file.size || 0);
+              return derivative + mp4 + web - Math.min(size / 1000000000, 10);
+            };
+            return score(b) - score(a);
+          })[0];
+        const directUrl = playableFile
+          ? "https://archive.org/download/" + encodeURIComponent(item.identifier) + "/" +
+            String(playableFile.name).split("/").map(encodeURIComponent).join("/")
+          : null;
 
         return {
           id: "ia:" + item.identifier,
@@ -201,7 +219,8 @@ async function handleApi(request, env) {
           license: licenseUrl,
           license_url: licenseUrl,
           stream_url: embedUrl,
-          playback_type: "official_embed",
+          direct_url: directUrl,
+          playback_type: directUrl ? "direct_file" : "official_embed",
           quality: qualityOptions.length ? qualityOptions.map(value => value + "p") : ["source player"],
           quality_options: qualityOptions,
           language: language.map(value => String(value).slice(0, 40)),
