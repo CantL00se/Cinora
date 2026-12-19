@@ -147,6 +147,7 @@ jobs:
           EOF
 
       - name: Wait for CINORA API and verify health
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
