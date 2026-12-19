@@ -420,7 +420,7 @@ async function handleApi(request, env) {
         segments[2] === "combined_credits") ||
       (segments.length === 3 && ["movie", "tv"].includes(segments[0]) && isNumeric(segments[1]) &&
         ["watch", "providers"].includes(segments[2]));
-    if (!allowed) return json({ detail: "TMDB endpoint is not allowed", path: tmdbPath }, 404);
+    if (!allowed) return json({ detail: "TMDB endpoint is not allowed", path: tmdbPath, segments }, 404);
     const params = Object.fromEntries(url.searchParams.entries());
     try { return json(await tmdb(tmdbPath, params, env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)); }
     catch { return json({ detail: "Не удалось получить данные каталога" }, 502); }
