@@ -8,7 +8,8 @@ def edit(rel, transform, label):
     source = path.read_text()
     updated = transform(source)
     if updated == source:
-        raise SystemExit("No change made for " + label)
+        print("Already applied " + label)
+        return
     path.write_text(updated)
     print("Applied " + label)
 
@@ -330,3 +331,181 @@ edit("data/TmdbApi.kt", api, "Internet Archive API endpoint")
 edit("data/AppRepository.kt", repository, "licensed Archive repository")
 edit("ui/AppViewModel.kt", viewmodel, "Archive search state")
 edit("ui/AppUi.kt", ui, "Archive source chooser and player launch")
+
+
+def platform_ui(source):
+    if "var platformSearch by remember" in source:
+        return source
+    source = source.replace(
+        "    var addStreamDialog by remember { mutableStateOf(false) }",
+        "    var addStreamDialog by remember { mutableStateOf(false) }\n" +
+        "    var platformSearch by remember { mutableStateOf<Pair<String, String>?>(null) }",
+        1
+    )
+    source = source.replace(
+        "enabled = playback != null || resumePrompt != null || sourcePickerFor != null ||",
+        "enabled = platformSearch != null || playback != null || resumePrompt != null || sourcePickerFor != null ||",
+        1
+    )
+    source = source.replace(
+        "        when {\n            playback != null -> playback = null",
+        "        when {\n            platformSearch != null -> platformSearch = null\n            playback != null -> playback = null",
+        1
+    )
+    marker = "            val providerItem = sourcePickerFor"
+    insert = """            val activePlatformSearch = platformSearch
+            if (activePlatformSearch != null) {
+                PlatformVideoDialog(
+                    provider = activePlatformSearch.first,
+                    query = activePlatformSearch.second,
+                    onDismiss = { platformSearch = null }
+                )
+            }
+
+"""
+    if marker not in source:
+        raise SystemExit("Platform search dialog insertion anchor missing")
+    source = source.replace(marker, insert + marker, 1)
+    marker = '                            Text("Регион: " + state.watchRegion.ifBlank { java.util.Locale.getDefault().country }, color = TextMuted)'
+    buttons = """                            Text("Поиск видео по названию", color = Accent, fontWeight = FontWeight.SemiBold)
+                            Text("Выбери платформу — поиск откроется прямо в CINORA.", color = TextMuted, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    platformSearch = "VK Видео" to providerItem.title
+                                    sourcePickerFor = null
+                                }) { Text("VK Видео") }
+                                Button(onClick = {
+                                    platformSearch = "RUTUBE" to providerItem.title
+                                    sourcePickerFor = null
+                                }) { Text("RUTUBE") }
+                            }
+"""
+    if marker not in source:
+        raise SystemExit("Platform search buttons insertion anchor missing")
+    return source.replace(marker, buttons + marker, 1)
+
+
+def create_platform_dialog():
+    path = root / "ui/PlatformVideoDialog.kt"
+    if path.exists():
+        return
+    path.write_text(r'''package ru.lumen.tv.ui
+
+import android.net.Uri
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+
+@Composable
+fun PlatformVideoDialog(
+    provider: String,
+    query: String,
+    onDismiss: () -> Unit
+) {
+    val searchUrl = when (provider) {
+        "VK Видео" -> "https://vk.com/video?q=" + Uri.encode(query)
+        else -> "https://rutube.ru/search/?query=" + Uri.encode(query)
+    }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+
+    BackHandler(enabled = true) {
+        val current = webView
+        if (current != null && current.canGoBack()) current.goBack() else onDismiss()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webView?.let {
+                it.stopLoading()
+                it.loadUrl("about:blank")
+                it.clearHistory()
+                it.removeAllViews()
+                it.destroy()
+            }
+            webView = null
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(0.98f),
+            shape = RoundedCornerShape(16.dp),
+            color = Color(0xFF10121A)
+        ) {
+            Column(Modifier.fillMaxSize().padding(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(provider, color = Color.White, fontSize = 18.sp)
+                        Text("Поиск: $query", color = Color(0xFFB7B8C6), fontSize = 12.sp)
+                    }
+                    TextButton(onClick = onDismiss) { Text("Закрыть") }
+                }
+                AndroidView(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    factory = { context ->
+                        WebView(context).apply {
+                            webView = this
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.mediaPlaybackRequiresUserGesture = false
+                            settings.loadsImagesAutomatically = true
+                            settings.javaScriptCanOpenWindowsAutomatically = false
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            CookieManager.getInstance().setAcceptCookie(true)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            webViewClient = WebViewClient()
+                            webChromeClient = WebChromeClient()
+                            loadUrl(searchUrl)
+                        }
+                    },
+                    update = { view ->
+                        if (view.url != searchUrl && view.tag != searchUrl) {
+                            view.tag = searchUrl
+                            view.loadUrl(searchUrl)
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+''', encoding="utf-8")
+
+
+create_platform_dialog()
+edit("ui/AppUi.kt", platform_ui, "VK Video and RUTUBE in-app search")
