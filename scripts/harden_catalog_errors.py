@@ -18,7 +18,8 @@ old = '''                val (trending, movies, series) = coroutineScope {
                     it.copy(loading = false, trending = trending, movies = movies, series = series, error = null)
                 }'''
 new = '''                val (trendingResult, moviesResult, seriesResult) = coroutineScope {
-                    fun <T> independentRequest(block: suspend () -> T) = async(Dispatchers.IO) {
+                    val requestScope = this
+                    fun <T> independentRequest(block: suspend () -> T) = requestScope.async(Dispatchers.IO) {
                         try {
                             Result.success(block())
                         } catch (e: kotlinx.coroutines.CancellationException) {
