@@ -159,5 +159,30 @@ import androidx.compose.animation.core.tween
         ps = ps.replace(old_controls, new_controls, 1)
     elif "AnimatedVisibility(\\n            visible = controlsVisible" not in ps:
         raise SystemExit("Player controls animation anchor missing")
+    tick_block = """    LaunchedEffect(exoPlayer) {
+        while (true) {
+            currentPosition = exoPlayer.currentPosition.coerceAtLeast(0L)
+            duration = exoPlayer.duration.takeIf { it > 0 && it != C.TIME_UNSET } ?: 0L
+            if (duration > 0L) onProgress(currentPosition, duration)
+            delay(3_000)
+        }
+    }
+"""
+    smooth_tick_block = """    LaunchedEffect(exoPlayer) {
+        var persistTicks = 0
+        while (true) {
+            currentPosition = exoPlayer.currentPosition.coerceAtLeast(0L)
+            duration = exoPlayer.duration.takeIf { it > 0 && it != C.TIME_UNSET } ?: 0L
+            persistTicks += 1
+            if (duration > 0L && persistTicks >= 6) {
+                onProgress(currentPosition, duration)
+                persistTicks = 0
+            }
+            delay(500)
+        }
+    }
+"""
+    if tick_block in ps:
+        ps = ps.replace(tick_block, smooth_tick_block, 1)
     player.write_text(ps)
-    print("Smooth player controls applied")
+    print("Smooth player controls and timeline updates applied")
