@@ -12,6 +12,7 @@ on:
       - "README.md"
       - "CHANGELOG.md"
       - "RELEASE_CHECKLIST.md"
+      - "cloudflare/**"
   workflow_dispatch:
 
 permissions:
