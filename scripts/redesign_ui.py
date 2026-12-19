@@ -245,3 +245,15 @@ if player_file.exists():
     source = source.replace("AndroidKeyEvent.KEYCODE_BACK", "Key.Back")
     player_file.write_text(source)
     print("Compose player key handling fixed")
+
+
+# KeyEvent.key is an extension property in the Compose UI version used here.
+player_file = root.parents[1] / "player/PlayerScreen.kt"
+if player_file.exists():
+    source = player_file.read_text()
+    key_import = "import androidx.compose.ui.input.key.Key\n"
+    key_extension_import = "import androidx.compose.ui.input.key.key\n"
+    if key_import in source and key_extension_import not in source:
+        source = source.replace(key_import, key_import + key_extension_import, 1)
+        player_file.write_text(source)
+        print("Compose KeyEvent.key extension import added")
