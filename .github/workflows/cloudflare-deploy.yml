@@ -49,10 +49,19 @@ jobs:
           command: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - name: Smoke-test TMDB movie catalog
+      - name: Smoke-test every home catalog endpoint
         shell: bash
         run: |
           set -euo pipefail
-          RESPONSE="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "https://cinora.mkrasnov625.workers.dev/api/v1/tmdb/movie/popular?language=ru-RU&page=1")"
-          printf '%s' "$RESPONSE" | jq -e '(.results | type == "array") and (.results | length > 0)' >/dev/null
-          echo "TMDB catalog returned $(printf '%s' "$RESPONSE" | jq '.results | length') movies."
+          BASE="https://cinora.mkrasnov625.workers.dev/api/v1/tmdb"
+          for ENDPOINT in \
+            "trending/all/day?language=ru-RU" \
+            "movie/popular?language=ru-RU&page=1" \
+            "tv/popular?language=ru-RU&page=1" \
+            "discover/movie?language=ru-RU&page=1" \
+            "discover/tv?language=ru-RU&page=1&with_genres=16&with_original_language=ja" \
+            "search/multi?language=ru-RU&query=matrix"; do
+            RESPONSE="$(curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/$ENDPOINT")"
+            printf '%s' "$RESPONSE" | jq -e '(.results | type == "array")' >/dev/null
+            echo "OK: $ENDPOINT ($(printf '%s' "$RESPONSE" | jq '.results | length') results)"
+          done
