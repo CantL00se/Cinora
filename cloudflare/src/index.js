@@ -97,7 +97,11 @@ async function tmdb(path, params, credential) {
   if (/^eyJ[A-Za-z0-9_-]+\./.test(credential)) headers.authorization = `Bearer ${credential}`;
   else url.searchParams.set("api_key", credential);
   const response = await fetch(url, { headers });
-  if (!response.ok) throw new Error("TMDB request failed");
+  if (!response.ok) {
+    const error = new Error("TMDB request failed");
+    error.status = response.status;
+    throw error;
+  }
   return response.json();
 }
 
@@ -422,8 +426,37 @@ async function handleApi(request, env) {
         ["watch", "providers"].includes(segments[2]));
     if (!allowed) return json({ detail: "TMDB endpoint is not allowed", path: tmdbPath, segments }, 404);
     const params = Object.fromEntries(url.searchParams.entries());
-    try { return json(await tmdb(tmdbPath, params, env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)); }
-    catch { return json({ detail: "Не удалось получить данные каталога" }, 502); }
+    const credential = env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY;
+    try {
+      return json(await tmdb(tmdbPath, params, credential));
+    } catch (error) {
+      // Keep the home catalog available if a TMDB route temporarily answers 404.
+      // These alternatives use stable TMDB endpoints and preserve the list response shape.
+      if (error && error.status === 404) {
+        let fallbackPath = null;
+        const fallbackParams = { ...params };
+        if (tmdbPath === "/trending/all/day") {
+          fallbackPath = "/trending/movie/day";
+        } else if (tmdbPath === "/tv/popular") {
+          fallbackPath = "/discover/tv";
+          fallbackParams.sort_by = "popularity.desc";
+        } else if (tmdbPath === "/discover/movie") {
+          fallbackPath = "/movie/popular";
+        }
+        if (fallbackPath) {
+          try {
+            const data = await tmdb(fallbackPath, fallbackParams, credential);
+            return json({ ...data, fallback: true, requested_endpoint: tmdbPath });
+          } catch {
+            // Fall through to the regular API error below.
+          }
+        }
+      }
+      return json({
+        detail: "Не удалось получить данные каталога",
+        upstream_status: Number.isInteger(error && error.status) ? error.status : null
+      }, 502);
+    }
   }
 
   if (request.method === "GET" && path === "/api/v1/catalog/trending") {
