@@ -32,6 +32,9 @@ if root_line not in root:
 required = {
     "android.builtInKotlin": "false",
     "android.newDsl": "false",
+    # Room compiler currently crashes inside Kapt incremental wrappers
+    # with processingEnv == null in this CI toolchain.
+    "kapt.incremental.apt": "false",
 }
 lines = [line for line in properties.splitlines() if not any(line.startswith(key + "=") for key in required)]
 lines.extend(f"{key}={value}" for key, value in required.items())
