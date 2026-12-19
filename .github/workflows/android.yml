@@ -52,11 +52,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          PROJECT="$RUNNER_TEMP/cinora-source"
-          mkdir -p "$PROJECT"
+          UNPACK_DIR="$RUNNER_TEMP/cinora-unpack"
+          mkdir -p "$UNPACK_DIR"
           test -s "$GITHUB_WORKSPACE/CINORA-2.0.0-source.zip"
-          unzip -q "$GITHUB_WORKSPACE/CINORA-2.0.0-source.zip" -d "$PROJECT"
-          test -f "$PROJECT/settings.gradle.kts"
+          unzip -q "$GITHUB_WORKSPACE/CINORA-2.0.0-source.zip" -d "$UNPACK_DIR"
+          mapfile -t ROOTS < <(find "$UNPACK_DIR" -type f -name settings.gradle.kts -printf '%h\n')
+          if [ "${#ROOTS[@]}" -ne 1 ]; then
+            echo "Expected exactly one Android project root, found ${#ROOTS[@]}."
+            find "$UNPACK_DIR" -maxdepth 4 -type f | head -80
+            exit 1
+          fi
+          PROJECT="${ROOTS[0]}"
           test -f "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"
           echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
 
