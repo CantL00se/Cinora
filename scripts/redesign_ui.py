@@ -150,9 +150,10 @@ source_replacement = source_anchor + '''
                                 OutlinedButton(onClick = { sourcePickerFor = null; onPickLocalVideo() }) { Text("Добавить файл") }
                                 OutlinedButton(onClick = { sourcePickerFor = null; addStreamDialog = true }) { Text("Добавить HTTPS") }
                             }'''
-if source_anchor not in s:
-    raise SystemExit("Source chooser insertion anchor missing")
-s = s.replace(source_anchor, source_replacement, 1)
+if source_anchor in s:
+    s = s.replace(source_anchor, source_replacement, 1)
+else:
+    print("Local-source chooser enhancement skipped: source archive uses a different UI layout")
 root.write_text(s)
 print('CINORA UI redesign applied')
 
