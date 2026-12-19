@@ -49,6 +49,17 @@ jobs:
           command: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Ensure TMDB secret exists after deployment
+        if: ${{ env.TMDB_API_KEY != '' }}
+        working-directory: cloudflare
+        shell: bash
+        run: |
+          printf '%s' "$TMDB_API_KEY" | npx --yes wrangler@4 secret put TMDB_API_KEY
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 3b389c56ab5662bdb35dca85754daaba
+
       - name: Smoke-test every home catalog endpoint with diagnostics
         shell: bash
         run: |
