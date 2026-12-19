@@ -223,3 +223,25 @@ import androidx.compose.animation.core.tween
         ps = ps.replace(tick_block, smooth_tick_block, 1)
     player.write_text(ps)
     print("Smooth player controls and timeline updates applied")
+
+
+# Fix Android Compose key handling: nativeKeyEvent is unavailable in the
+# Compose UI version resolved by this project. Use Compose Key values instead.
+player_file = root.parents[1] / "player/PlayerScreen.kt"
+if player_file.exists():
+    source = player_file.read_text()
+    source = source.replace("import android.view.KeyEvent as AndroidKeyEvent\n", "")
+    source = source.replace("import androidx.compose.ui.input.key.nativeKeyEvent\n", "")
+    if "import androidx.compose.ui.input.key.Key\n" not in source:
+        source = source.replace(
+            "import androidx.compose.ui.input.key.KeyEventType\n",
+            "import androidx.compose.ui.input.key.Key\nimport androidx.compose.ui.input.key.KeyEventType\n",
+            1
+        )
+    source = source.replace("val key = event.nativeKeyEvent.keyCode", "val key = event.key")
+    source = source.replace("AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER", "Key.DirectionCenter, Key.Enter")
+    source = source.replace("AndroidKeyEvent.KEYCODE_DPAD_LEFT", "Key.DirectionLeft")
+    source = source.replace("AndroidKeyEvent.KEYCODE_DPAD_RIGHT", "Key.DirectionRight")
+    source = source.replace("AndroidKeyEvent.KEYCODE_BACK", "Key.Back")
+    player_file.write_text(source)
+    print("Compose player key handling fixed")
