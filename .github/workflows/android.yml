@@ -74,9 +74,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m py_compile scripts/enable_legal_playback.py scripts/redesign_ui.py scripts/fix_agp9_kotlin.py
+          python3 -m py_compile scripts/enable_legal_playback.py scripts/redesign_ui.py scripts/optimize_low_end.py scripts/fix_agp9_kotlin.py
           python3 scripts/enable_legal_playback.py "$PROJECT"
           python3 scripts/redesign_ui.py "$PROJECT"
+          python3 scripts/optimize_low_end.py "$PROJECT"
           python3 scripts/fix_agp9_kotlin.py "$PROJECT"
           test -f "$PROJECT/app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
           if ! grep -q 'Мои источники' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"; then echo 'Source label differs in this archive; keeping original UI'; fi
