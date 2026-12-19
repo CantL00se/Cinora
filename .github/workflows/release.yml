@@ -18,11 +18,22 @@ permissions:
 
 jobs:
   publish:
-    name: Publish verified Android APK
+    name: Prepare verified preview release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout release commit
         uses: actions/checkout@v4
+
+      - name: Validate release metadata
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+            echo "Version must be semantic, for example 2.0.0 or 2.0.0-rc.1."
+            exit 1
+          fi
+
       - name: Verify a successful build exists for this exact commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -30,12 +41,14 @@ jobs:
           set -euo pipefail
           RUN_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/android.yml/runs?status=success&per_page=20" --jq '.workflow_runs[0].head_sha')"
           if [ "$RUN_SHA" != "$GITHUB_SHA" ]; then
-            echo "No successful Android build exists for this exact commit. Refusing to publish an older APK."
+            echo "No successful Android build exists for this exact commit. Refusing to use an older APK."
             exit 1
           fi
-      - name: Download latest successful CINORA APK artifact
+
+      - name: Download APK from the verified build
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           RUN_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/android.yml/runs?status=success&per_page=20" --jq '.workflow_runs[0].id')"
@@ -44,24 +57,25 @@ jobs:
           APK="$(find release-apk -type f -name '*.apk' -print -quit)"
           test -n "$APK"
           mkdir -p dist
-          cp "$APK" "dist/CINORA-${{ inputs.version }}.apk"
-          echo "APK_PATH=dist/CINORA-${{ inputs.version }}.apk" >> "$GITHUB_ENV"
+          cp "$APK" "dist/CINORA-${RELEASE_VERSION}-debug.apk"
+          echo "APK_PATH=dist/CINORA-${RELEASE_VERSION}-debug.apk" >> "$GITHUB_ENV"
           echo "SOURCE_RUN=$RUN_ID" >> "$GITHUB_ENV"
-      - name: Create periodic GitHub Release
+
+      - name: Create a draft preview release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
         run: |
           set -euo pipefail
-          TAG="v${{ inputs.version }}"
-          cat > release-notes.md <<'NOTES'
-          # CINORA ${{ inputs.version }}
-
-          ${{ inputs.release_notes }}
+          TAG="v${RELEASE_VERSION}"
+          printf '%s\n\n' "# CINORA ${RELEASE_VERSION}" "$RELEASE_NOTES" > release-notes.md
+          cat >> release-notes.md <<EOF
 
           ## Build provenance
-          APK downloaded from the latest successful CINORA Android Build workflow run: ${{ env.SOURCE_RUN }}.
+          APK downloaded from verified CINORA Android Build run: ${SOURCE_RUN}.
 
-          ## Important
-          This is a debug APK. Successful CI compilation does not replace installation and playback testing on physical Android TV hardware.
-          NOTES
-          gh release create "$TAG" "$APK_PATH" --repo "$GITHUB_REPOSITORY" --title "CINORA ${{ inputs.version }}" --notes-file release-notes.md
+          ## Preview build notice
+          This is a debug APK for testing, not a signed production build. Successful CI compilation does not replace installation and playback testing on physical Android TV hardware.
+          EOF
+          gh release create "$TAG" "$APK_PATH" --repo "$GITHUB_REPOSITORY" --title "CINORA ${RELEASE_VERSION} — Preview" --notes-file release-notes.md --draft --prerelease
