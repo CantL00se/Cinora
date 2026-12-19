@@ -49,11 +49,12 @@ jobs:
           command: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - name: Smoke-test every home catalog endpoint
+      - name: Smoke-test every home catalog endpoint with diagnostics
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           BASE="https://cinora.mkrasnov625.workers.dev/api/v1/tmdb"
+          FAILED=0
           for ENDPOINT in \
             "trending/all/day?language=ru-RU" \
             "movie/popular?language=ru-RU&page=1" \
@@ -61,7 +62,17 @@ jobs:
             "discover/movie?language=ru-RU&page=1" \
             "discover/tv?language=ru-RU&page=1&with_genres=16&with_original_language=ja" \
             "search/multi?language=ru-RU&query=matrix"; do
-            RESPONSE="$(curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$BASE/$ENDPOINT")"
-            printf '%s' "$RESPONSE" | jq -e '(.results | type == "array")' >/dev/null
-            echo "OK: $ENDPOINT ($(printf '%s' "$RESPONSE" | jq '.results | length') results)"
+            BODY="$(curl --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -w '\nHTTP_STATUS:%{http_code}' "$BASE/$ENDPOINT" 2>&1 || true)"
+            STATUS="${BODY##*HTTP_STATUS:}"
+            RESPONSE="${BODY%
+\n'HTTP_STATUS:*}"
+            if [ "$STATUS" = "200" ] && printf '%s' "$RESPONSE" | jq -e '(.results | type == "array")' >/dev/null 2>&1; then
+              echo "OK: $ENDPOINT ($(printf '%s' "$RESPONSE" | jq '.results | length') results)"
+            else
+              echo "FAILED: $ENDPOINT HTTP $STATUS"
+              printf '%s\n' "$RESPONSE" | head -c 1500
+              echo
+              FAILED=1
+            fi
           done
+          exit "$FAILED"
