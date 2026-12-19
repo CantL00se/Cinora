@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep the home catalog usable when one upstream TMDB section fails."""
+"""Keep home catalog sections independent and preserve coroutine cancellation."""
 from pathlib import Path
 import sys
 
@@ -18,9 +18,18 @@ old = '''                val (trending, movies, series) = coroutineScope {
                     it.copy(loading = false, trending = trending, movies = movies, series = series, error = null)
                 }'''
 new = '''                val (trendingResult, moviesResult, seriesResult) = coroutineScope {
-                    val trendingTask = async(Dispatchers.IO) { runCatching { repository.trending() } }
-                    val moviesTask = async(Dispatchers.IO) { runCatching { repository.popularMovies() } }
-                    val seriesTask = async(Dispatchers.IO) { runCatching { repository.popularSeries() } }
+                    fun <T> independentRequest(block: suspend () -> T) = async(Dispatchers.IO) {
+                        try {
+                            Result.success(block())
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Result.failure<T>(e)
+                        }
+                    }
+                    val trendingTask = independentRequest { repository.trending() }
+                    val moviesTask = independentRequest { repository.popularMovies() }
+                    val seriesTask = independentRequest { repository.popularSeries() }
                     Triple(trendingTask.await(), moviesTask.await(), seriesTask.await())
                 }
                 val trending = trendingResult.getOrDefault(emptyList())
@@ -38,10 +47,22 @@ new = '''                val (trendingResult, moviesResult, seriesResult) = coro
                         error = if (allSectionsFailed) errors.firstOrNull() ?: "Не удалось загрузить каталог" else null
                     )
                 }'''
-if "repository.homeCatalog()" not in text:
-    if old not in text:
-        raise SystemExit("Could not locate refreshHome request block")
+if old in text:
     text = text.replace(old, new, 1)
+elif "independentRequest" not in text:
+    raise SystemExit("Could not locate home refresh block for cancellation-safe patch")
+
+outer_old = '''            } catch (e: Exception) {
+                _state.update { it.copy(loading = false, error = e.localizedMessage ?: "Не удалось загрузить каталог") }
+            }'''
+outer_new = '''            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(loading = false, error = e.localizedMessage ?: "Не удалось загрузить каталог") }
+            }'''
+if outer_old in text:
+    text = text.replace(outer_old, outer_new, 1)
+
 view_model.write_text(text, encoding="utf-8")
 
 text = ui.read_text(encoding="utf-8")
@@ -55,8 +76,9 @@ new = '''                        if (state.trending.isEmpty() && state.movies.is
                                 color = Color(0xFFB8A7FF)
                             )
                         }'''
-if old not in text:
+if old in text:
+    text = text.replace(old, new, 1)
+elif "state.trending.isEmpty() && state.movies.isEmpty() && state.series.isEmpty()" not in text:
     raise SystemExit("Could not locate home catalog unavailable message")
-text = text.replace(old, new, 1)
 ui.write_text(text, encoding="utf-8")
-print("Home catalog now keeps successful sections and displays the actual error only when all sections fail.")
+print("Home catalog requests are isolated; cancellation propagates; partial catalog results remain visible.")
