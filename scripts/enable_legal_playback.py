@@ -406,11 +406,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -434,6 +436,7 @@ fun PlatformVideoDialog(
         else -> "https://rutube.ru/search/?query=" + Uri.encode(query)
     }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var pageProgress by remember { mutableIntStateOf(0) }
 
     BackHandler(enabled = true) {
         val current = webView
@@ -474,31 +477,48 @@ fun PlatformVideoDialog(
                     }
                     TextButton(onClick = onDismiss) { Text("Закрыть") }
                 }
+                if (pageProgress in 1..99) {
+                    LinearProgressIndicator(
+                        progress = { pageProgress / 100f },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        color = Color(0xFF9A7BFF),
+                        trackColor = Color(0xFF292B39)
+                    )
+                }
                 AndroidView(
-                    modifier = Modifier.fillMaxWidth().height(560.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     factory = { context ->
                         WebView(context).apply {
                             webView = this
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
-                            settings.mediaPlaybackRequiresUserGesture = false
+                            settings.mediaPlaybackRequiresUserGesture = true
+                            settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+                            settings.databaseEnabled = true
+                            settings.setSupportMultipleWindows(false)
                             settings.loadsImagesAutomatically = true
                             settings.javaScriptCanOpenWindowsAutomatically = false
                             settings.allowFileAccess = false
                             settings.allowContentAccess = false
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                            webViewClient = WebViewClient()
-                            webChromeClient = WebChromeClient()
+                            webViewClient = object : WebViewClient() {
+                                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                                    pageProgress = 1
+                                }
+                                override fun onPageFinished(view: WebView?, url: String?) {
+                                    pageProgress = 100
+                                }
+                            }
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                    pageProgress = newProgress
+                                }
+                            }
                             loadUrl(searchUrl)
                         }
                     },
-                    update = { view ->
-                        if (view.url != searchUrl && view.tag != searchUrl) {
-                            view.tag = searchUrl
-                            view.loadUrl(searchUrl)
-                        }
-                    }
+                    update = { /* Keep the user's navigation and playback page intact. */ }
                 )
             }
         }
