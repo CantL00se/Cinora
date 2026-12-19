@@ -396,9 +396,30 @@ async function handleApi(request, env) {
   if (path.startsWith("/api/v1/tmdb/")) {
     if (request.method !== "GET") return json({ detail: "Method not allowed" }, 405);
     if (!(env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
-    const tmdbPath = path.slice("/api/v1/tmdb".length).replace(/\/+$/, "");
+    // Normalize the suffix before checking the allowlist. Keep the public API
+    // prefix separate so nested paths cannot accidentally bypass validation.
+    let tmdbPath;
+    try {
+      tmdbPath = decodeURIComponent(path.slice("/api/v1/tmdb".length)).replace(/\\/+$/, "");
+    } catch {
+      return json({ detail: "Invalid TMDB path" }, 400);
+    }
+    const segments = tmdbPath.split("/").filter(Boolean);
+    const isNumeric = value => /^[0-9]+$/.test(value);
     const allowed =
-      /^\/(?:trending\/(?:all|movie|tv)\/(?:day|week)|movie\/(?:popular|[0-9]+|[0-9]+\/watch\/providers)|tv\/(?:popular|[0-9]+|[0-9]+\/season\/[0-9]+|[0-9]+\/watch\/providers)|discover\/(?:movie|tv)|search\/(?:multi|person)|person\/[0-9]+(?:\/combined_credits)?)$/.test(tmdbPath);
+      (segments.length === 3 && segments[0] === "trending" &&
+        ["all", "movie", "tv"].includes(segments[1]) && ["day", "week"].includes(segments[2])) ||
+      (segments.length === 2 && segments[0] === "movie" && segments[1] === "popular") ||
+      (segments.length === 2 && segments[0] === "tv" && segments[1] === "popular") ||
+      (segments.length === 2 && segments[0] === "discover" && ["movie", "tv"].includes(segments[1])) ||
+      (segments.length === 2 && segments[0] === "search" && ["multi", "person"].includes(segments[1])) ||
+      (segments.length === 2 && ["movie", "tv", "person"].includes(segments[0]) && isNumeric(segments[1])) ||
+      (segments.length === 4 && segments[0] === "tv" && isNumeric(segments[1]) &&
+        segments[2] === "season" && isNumeric(segments[3])) ||
+      (segments.length === 3 && segments[0] === "person" && isNumeric(segments[1]) &&
+        segments[2] === "combined_credits") ||
+      (segments.length === 3 && ["movie", "tv"].includes(segments[0]) && isNumeric(segments[1]) &&
+        ["watch", "providers"].includes(segments[2]));
     if (!allowed) return json({ detail: "TMDB endpoint is not allowed", path: tmdbPath }, 404);
     const params = Object.fromEntries(url.searchParams.entries());
     try { return json(await tmdb(tmdbPath, params, env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)); }
