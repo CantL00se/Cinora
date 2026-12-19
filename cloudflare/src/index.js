@@ -411,15 +411,15 @@ async function handleApi(request, env) {
     // Match complete, normalized TMDB paths. Regexes avoid segment-count edge cases
     // and make the contract with Android's Retrofit @GET routes explicit.
     const allowed = [
-      /^\\/trending\\/(?:all|movie|tv)\\/(?:day|week)$/,
-      /^\\/movie\\/popular$/,
-      /^\\/tv\\/popular$/,
-      /^\\/discover\\/(?:movie|tv)$/,
-      /^\\/search\\/(?:multi|person)$/,
-      /^\\/(?:movie|tv|person)\\/[0-9]+$/,
-      /^\\/tv\\/[0-9]+\\/season\\/[0-9]+$/,
-      /^\\/person\\/[0-9]+\\/combined_credits$/,
-      /^\\/(?:movie|tv)\\/[0-9]+\\/watch\\/providers$/
+      /^\/trending\/(?:all|movie|tv)\/(?:day|week)$/,
+      /^\/movie\/popular$/,
+      /^\/tv\/popular$/,
+      /^\/discover\/(?:movie|tv)$/,
+      /^\/search\/(?:multi|person)$/,
+      /^\/(?:movie|tv|person)\/[0-9]+$/,
+      /^\/tv\/[0-9]+\/season\/[0-9]+$/,
+      /^\/person\/[0-9]+\/combined_credits$/,
+      /^\/(?:movie|tv)\/[0-9]+\/watch\/providers$/
     ].some(pattern => pattern.test(tmdbPath));
     if (!allowed) return json({ detail: "TMDB endpoint is not allowed", path: tmdbPath, segments }, 404);
     const params = Object.fromEntries(url.searchParams.entries());
