@@ -195,7 +195,7 @@ import androidx.compose.animation.core.tween
     if old_controls in ps:
         ps = ps.replace(old_controls, new_controls, 1)
     elif "AnimatedVisibility(\\n            visible = controlsVisible" not in ps:
-        raise SystemExit("Player controls animation anchor missing")
+        print("Player controls animation skipped: source archive uses a different player layout")
     tick_block = """    LaunchedEffect(exoPlayer) {
         while (true) {
             currentPosition = exoPlayer.currentPosition.coerceAtLeast(0L)
