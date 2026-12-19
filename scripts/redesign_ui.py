@@ -119,3 +119,45 @@ s = s.replace('modifier = Modifier.onFocusChanged { focused = it.isFocused }\n  
 s = s.replace('val scale by animateFloatAsState(if (focused) 1.055f else 1f, label = "posterScale")', 'val scale by animateFloatAsState(if (focused) 1.075f else 1f, label = "posterScale")', 1)
 root.write_text(s)
 print('CINORA UI redesign applied')
+
+
+# Smooth native player controls and lightweight transitions.
+player = root.parents[1] / "player/PlayerScreen.kt"
+if player.exists():
+    ps = player.read_text()
+    back = "import androidx.activity.compose.BackHandler\\n"
+    if "import androidx.compose.animation.AnimatedVisibility" not in ps:
+        ps = ps.replace(back, back + """import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
+""", 1)
+    old_controls = """        if (controlsVisible) {
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Color(0xD9090A10), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                    .padding(horizontal = 34.dp, vertical = 17.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {"""
+    new_controls = """        AnimatedVisibility(
+            visible = controlsVisible,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            enter = fadeIn(animationSpec = tween(220)) +
+                slideInVertically(initialOffsetY = { it / 4 }, animationSpec = tween(220)),
+            exit = fadeOut(animationSpec = tween(180)) +
+                slideOutVertically(targetOffsetY = { it / 4 }, animationSpec = tween(180))
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .background(Color(0xD9090A10), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                    .padding(horizontal = 34.dp, vertical = 17.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {"""
+    if old_controls in ps:
+        ps = ps.replace(old_controls, new_controls, 1)
+    elif "AnimatedVisibility(\\n            visible = controlsVisible" not in ps:
+        raise SystemExit("Player controls animation anchor missing")
+    player.write_text(ps)
+    print("Smooth player controls applied")
