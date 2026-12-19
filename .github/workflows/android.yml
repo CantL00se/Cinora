@@ -120,6 +120,14 @@ jobs:
           }
           EOF
 
+      - name: Verify live movie catalog API
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESPONSE="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "https://cinora.mkrasnov625.workers.dev/api/v1/tmdb/movie/popular?language=ru-RU&page=1")"
+          printf '%s' "$RESPONSE" | jq -e '(.results | type == "array") and (.results | length > 0)' >/dev/null
+          echo "Live catalog is available: $(printf '%s' "$RESPONSE" | jq '.results | length') movies."
+
       - name: Run unit tests and build debug APK
         shell: bash
         working-directory: ${{ env.PROJECT }}
