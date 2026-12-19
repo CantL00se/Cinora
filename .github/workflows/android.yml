@@ -107,7 +107,7 @@ jobs:
                 if (g == "org.jetbrains.kotlin" && n.startsWith("kotlin-stdlib")) {
                   details.useVersion("2.3.21")
                 } else if (g == "androidx.core" && (n == "core" || n == "core-ktx")) {
-                  details.useVersion("1.17.0")
+                  details.useVersion("1.18.0")
                 } else if (g.startsWith("androidx.lifecycle")) {
                   details.useVersion("2.9.4")
                 } else if (g.startsWith("io.coil-kt.coil3")) {
