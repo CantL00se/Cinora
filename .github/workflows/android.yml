@@ -8,6 +8,9 @@ on:
       - ".github/workflows/android.yml"
       - "CINORA-2.0.0-source.zip"
       - "scripts/**"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "RELEASE_CHECKLIST.md"
   workflow_dispatch:
 
 permissions:
