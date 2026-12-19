@@ -68,7 +68,16 @@ jobs:
                   raise SystemExit(f"Corrupt source archive entry: {damaged}")
               source.extractall(destination)
           PY
-          mapfile -t ROOTS < <(find "$UNPACK_DIR" -type f -name settings.gradle.kts -exec dirname {} \\;)
+          mapfile -t ROOTS < <(python3 - "$UNPACK_DIR" <<'PY'
+          import os, sys
+          roots = []
+          for current, dirs, files in os.walk(sys.argv[1]):
+              if "settings.gradle.kts" in files:
+                  roots.append(current)
+          for root in roots:
+              print(root)
+          PY
+          )
           if [ "${#ROOTS[@]}" -ne 1 ]; then
             echo "Expected exactly one Android project root with settings.gradle.kts, found ${#ROOTS[@]}."
             find "$UNPACK_DIR" -maxdepth 6 -type f | sort | head -120
