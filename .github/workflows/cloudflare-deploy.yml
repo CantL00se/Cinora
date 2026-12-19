@@ -16,9 +16,30 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      # Optional: when configured in GitHub Secrets, sync it to the Worker.
+      # If absent, keep the secret already configured directly in Cloudflare.
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
     steps:
       - uses: actions/checkout@v4
-      - name: Apply database migrations and deploy
+
+      - name: Deploy with TMDB secret from GitHub
+        if: ${{ env.TMDB_API_KEY != '' }}
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: 3b389c56ab5662bdb35dca85754daaba
+          workingDirectory: cloudflare
+          preCommands: npx --yes wrangler@4 d1 migrations apply cinora-db --remote
+          secrets: |
+            TMDB_API_KEY
+          command: deploy
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Deploy and preserve the existing Cloudflare TMDB secret
+        if: ${{ env.TMDB_API_KEY == '' }}
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
