@@ -422,8 +422,8 @@ async function handleApi(request, env) {
         segments[2] === "season" && isNumeric(segments[3])) ||
       (segments.length === 3 && segments[0] === "person" && isNumeric(segments[1]) &&
         segments[2] === "combined_credits") ||
-      (segments.length === 3 && ["movie", "tv"].includes(segments[0]) && isNumeric(segments[1]) &&
-        ["watch", "providers"].includes(segments[2]));
+      (segments.length === 4 && ["movie", "tv"].includes(segments[0]) && isNumeric(segments[1]) &&
+        segments[2] === "watch" && segments[3] === "providers");
     if (!allowed) return json({ detail: "TMDB endpoint is not allowed", path: tmdbPath, segments }, 404);
     const params = Object.fromEntries(url.searchParams.entries());
     const credential = env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY;
