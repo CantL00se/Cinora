@@ -60,7 +60,7 @@ jobs:
           mkdir -p "$UNPACK_DIR"
           test -s "$GITHUB_WORKSPACE/CINORA-2.0.0-source.zip"
           unzip -q "$GITHUB_WORKSPACE/CINORA-2.0.0-source.zip" -d "$UNPACK_DIR"
-          mapfile -t ROOTS < <(find "$UNPACK_DIR" -type f -name settings.gradle.kts -printf '%h\n')
+          mapfile -t ROOTS < <(find "$UNPACK_DIR" -type f -name settings.gradle.kts -printf '%h\\n')
           if [ "${#ROOTS[@]}" -ne 1 ]; then
             echo "Expected exactly one Android project root, found ${#ROOTS[@]}."
             find "$UNPACK_DIR" -maxdepth 4 -type f | head -80
@@ -122,12 +122,22 @@ jobs:
           }
           EOF
 
-      - name: Verify CINORA API health
+      - name: Wait for CINORA API and verify health
         shell: bash
         run: |
           set -euo pipefail
-          curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "https://cinora.mkrasnov625.workers.dev/api/v1/health" | jq -e '.status == "ok"' >/dev/null
-          echo "CINORA API health check passed."
+          URL="https://cinora.mkrasnov625.workers.dev/api/v1/health"
+          for ATTEMPT in $(seq 1 30); do
+            RESPONSE="$(curl -sS "$URL" || true)"
+            if printf '%s' "$RESPONSE" | jq -e '.status == "ok"' >/dev/null 2>&1; then
+              echo "CINORA API health check passed."
+              exit 0
+            fi
+            echo "Waiting for Worker deployment/API route ($ATTEMPT/30): $RESPONSE"
+            sleep 5
+          done
+          echo "CINORA API health check failed after waiting for deployment."
+          exit 1
 
       - name: Run unit tests and build debug APK
         shell: bash
