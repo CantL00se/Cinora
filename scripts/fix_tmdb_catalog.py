@@ -23,7 +23,7 @@ replacement = """    private val api: TmdbApi by lazy {
                     val status = response.code
                     val route = request.url.encodedPath
                     response.close()
-                    throw IOException("HTTP $status at $route")
+                    throw IOException("HTTP $status at ${request.url} :: ${response.peekBody(1024).string()}")
                 }
                 response
             }
