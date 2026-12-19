@@ -343,6 +343,7 @@ else:
 
 
 def platform_ui(source):
+    original_source = source
     if "var platformSearch by remember" in source:
         return source
     source = source.replace(
@@ -373,7 +374,8 @@ def platform_ui(source):
 
 """
     if marker not in source:
-        raise SystemExit("Platform search dialog insertion anchor missing")
+        print("VK Video/RUTUBE in-app dialog skipped: source archive uses a different UI layout")
+        return original_source
     source = source.replace(marker, insert + marker, 1)
     marker = '                            Text("Регион: " + state.watchRegion.ifBlank { java.util.Locale.getDefault().country }, color = TextMuted)'
     buttons = """                            Text("Поиск видео по названию", color = Accent, fontWeight = FontWeight.SemiBold)
