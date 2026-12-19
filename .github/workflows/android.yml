@@ -59,15 +59,30 @@ jobs:
           UNPACK_DIR="$RUNNER_TEMP/cinora-unpack"
           mkdir -p "$UNPACK_DIR"
           test -s "$GITHUB_WORKSPACE/CINORA-2.0.0-source.zip"
-          unzip -q "$GITHUB_WORKSPACE/CINORA-2.0.0-source.zip" -d "$UNPACK_DIR"
+          python3 - "$GITHUB_WORKSPACE/CINORA-2.0.0-source.zip" "$UNPACK_DIR" <<'PY'
+          import sys, zipfile
+          archive, destination = sys.argv[1:3]
+          with zipfile.ZipFile(archive) as source:
+              damaged = source.testzip()
+              if damaged:
+                  raise SystemExit(f"Corrupt source archive entry: {damaged}")
+              source.extractall(destination)
+          PY
           mapfile -t ROOTS < <(find "$UNPACK_DIR" -type f -name settings.gradle.kts -printf '%h\\n')
           if [ "${#ROOTS[@]}" -ne 1 ]; then
-            echo "Expected exactly one Android project root, found ${#ROOTS[@]}."
-            find "$UNPACK_DIR" -maxdepth 4 -type f | head -80
+            echo "Expected exactly one Android project root with settings.gradle.kts, found ${#ROOTS[@]}."
+            find "$UNPACK_DIR" -maxdepth 6 -type f | sort | head -120
             exit 1
           fi
           PROJECT="${ROOTS[0]}"
-          test -f "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"
+          for REQUIRED in app/src/main/AndroidManifest.xml app/src/main/java/ru/lumen/tv/ui/AppUi.kt app/src/main/java/ru/lumen/tv/ui/AppViewModel.kt; do
+            if [ ! -f "$PROJECT/$REQUIRED" ]; then
+              echo "Missing required Android source file: $REQUIRED"
+              find "$PROJECT/app/src/main" -maxdepth 8 -type f | sort | head -160
+              exit 1
+            fi
+          done
+          echo "Android project root: $PROJECT"
           echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
 
       - name: Apply maintained legal playback and UI improvements
