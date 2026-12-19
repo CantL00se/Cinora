@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# Prevent overlapping Worker deployments from serving mixed versions during smoke tests.
+concurrency:
+  group: cinora-cloudflare-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
