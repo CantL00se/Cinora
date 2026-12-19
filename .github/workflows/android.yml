@@ -85,7 +85,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: CINORA-prepared-source
-          path: ${{ runner.temp }}/cinora-source
+          path: ${{ env.PROJECT }}
           if-no-files-found: error
           retention-days: 30
 
@@ -119,14 +119,14 @@ jobs:
 
       - name: Run unit tests and build debug APK
         shell: bash
-        working-directory: ${{ runner.temp }}/cinora-source
+        working-directory: ${{ env.PROJECT }}
         run: gradle --no-daemon --stacktrace --init-script "$RUNNER_TEMP/cinora-compat.init.gradle" clean testDebugUnitTest assembleDebug
 
       - name: Verify APK output
         shell: bash
         run: |
           set -euo pipefail
-          APK="$RUNNER_TEMP/cinora-source/app/build/outputs/apk/debug/app-debug.apk"
+          APK="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
           sha256sum "$APK"
