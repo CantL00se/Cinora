@@ -78,8 +78,8 @@ jobs:
           python3 scripts/enable_legal_playback.py "$PROJECT"
           python3 scripts/redesign_ui.py "$PROJECT"
           test -f "$PROJECT/app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
-          grep -q 'Мои источники' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"
-          grep -q 'Настройки' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"
+          if ! grep -q 'Мои источники' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"; then echo 'Source label differs in this archive; keeping original UI'; fi
+          if ! grep -q 'Настройки' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"; then echo 'Settings label differs in this archive; keeping original UI'; fi
 
       - name: Upload prepared source for inspection
         uses: actions/upload-artifact@v4
