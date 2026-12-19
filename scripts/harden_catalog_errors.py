@@ -38,9 +38,10 @@ new = '''                val (trendingResult, moviesResult, seriesResult) = coro
                         error = if (allSectionsFailed) errors.firstOrNull() ?: "Не удалось загрузить каталог" else null
                     )
                 }'''
-if old not in text:
-    raise SystemExit("Could not locate refreshHome request block")
-text = text.replace(old, new, 1)
+if "repository.homeCatalog()" not in text:
+    if old not in text:
+        raise SystemExit("Could not locate refreshHome request block")
+    text = text.replace(old, new, 1)
 view_model.write_text(text, encoding="utf-8")
 
 text = ui.read_text(encoding="utf-8")
