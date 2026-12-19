@@ -21,6 +21,18 @@ jobs:
     name: Publish verified Android APK
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout release commit
+        uses: actions/checkout@v4
+      - name: Verify a successful build exists for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RUN_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/android.yml/runs?status=success&per_page=20" --jq '.workflow_runs[0].head_sha')"
+          if [ "$RUN_SHA" != "$GITHUB_SHA" ]; then
+            echo "No successful Android build exists for this exact commit. Refusing to publish an older APK."
+            exit 1
+          fi
       - name: Download latest successful CINORA APK artifact
         env:
           GH_TOKEN: ${{ github.token }}
