@@ -43,18 +43,8 @@ s = s.replace("import kotlinx.coroutines.coroutineScope\\n", "")
 s = s.replace("import kotlinx.coroutines.async\\n", "")
 if "import kotlinx.coroutines.Dispatchers\\n" not in s:
     s = s.replace("import kotlinx.coroutines.Job\\n", "import kotlinx.coroutines.Job\\nimport kotlinx.coroutines.Dispatchers\\n", 1)
-if "import kotlinx.coroutines.withContext" not in s:
-    first_import = s.find("\\nimport ")
-    if first_import < 0:
-        raise SystemExit("No import section found in AppViewModel")
-    insert_at = first_import + 1
-    s = s[:insert_at] + "import kotlinx.coroutines.withContext\\n" + s[insert_at:]
-if "import kotlinx.coroutines.Dispatchers" not in s:
-    first_import = s.find("\\nimport ")
-    if first_import < 0:
-        raise SystemExit("No import section found in AppViewModel")
-    insert_at = first_import + 1
-    s = s[:insert_at] + "import kotlinx.coroutines.Dispatchers\\n" + s[insert_at:]
+# Use fully-qualified coroutine symbols so this patch does not depend on
+# the source archive's import formatting or package layout.
 
 
 function_start = s.find("    fun refreshHome() {")
@@ -67,7 +57,7 @@ if try_start < 0 or catch_start < 0:
         raise SystemExit("Could not locate refreshHome try/catch block")
 else:
     replacement = """            try {
-                val (trending, movies, series) = withContext(Dispatchers.IO) {
+                val (trending, movies, series) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     repository.homeCatalog()
                 }
                 _state.update {
