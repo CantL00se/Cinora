@@ -402,6 +402,7 @@ async function handleApi(request, env) {
     if (!allowed) return json({ detail: "TMDB endpoint is not allowed", path: tmdbPath }, 404);
     const params = Object.fromEntries(url.searchParams.entries());
     try { return json(await tmdb(tmdbPath, params, env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)); }
+    catch { return json({ detail: "Не удалось получить данные каталога" }, 502); }
   }
 
   if (request.method === "GET" && path === "/api/v1/catalog/trending") {
