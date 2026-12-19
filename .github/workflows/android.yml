@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - ".github/workflows/android.yml"
+      - ".github/workflows/release.yml"
       - "CINORA-2.0.0-source.zip"
       - "scripts/**"
       - "README.md"
