@@ -341,9 +341,8 @@ async function handleApi(request, env) {
     }
   }
 
-  if (!env.DB || !env.JWT_SECRET) return json({ detail: "Server is not configured" }, 503);
-
   if (request.method === "POST" && (path === "/api/v1/auth/register" || path === "/api/v1/auth/login")) {
+    if (!env.DB || !env.JWT_SECRET) return json({ detail: "Auth service is not configured" }, 503);
     let body;
     try { body = await request.json(); } catch { return json({ detail: "Invalid JSON" }, 400); }
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -386,6 +385,7 @@ async function handleApi(request, env) {
   }
 
   if (request.method === "GET" && path === "/api/v1/me") {
+    if (!env.DB || !env.JWT_SECRET) return json({ detail: "Auth service is not configured" }, 503);
     const user = await readToken(request, env.JWT_SECRET, env.DB);
     return user ? json(user) : json({ detail: "Требуется вход или срок сессии истёк" }, 401);
   }
