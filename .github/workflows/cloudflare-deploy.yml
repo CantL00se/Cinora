@@ -85,10 +85,8 @@ jobs:
               FAILED=1
             fi
           done
-          PROVIDER_BODY="$(curl --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -w '\nHTTP_STATUS:%{http_code}' "$BASE/movie/550/watch/providers?language=ru-RU" 2>&1 || true)"
-          PROVIDER_STATUS="${PROVIDER_BODY##*HTTP_STATUS:}"
-          PROVIDER_RESPONSE="${PROVIDER_BODY%
-\n'HTTP_STATUS:*}"
+          PROVIDER_STATUS="$(curl --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -o "$RUNNER_TEMP/providers.json" -w '%{http_code}' "$BASE/movie/550/watch/providers?language=ru-RU" || true)"
+          PROVIDER_RESPONSE="$(cat "$RUNNER_TEMP/providers.json" 2>/dev/null || true)"
           if [ "$PROVIDER_STATUS" = "200" ] && printf '%s' "$PROVIDER_RESPONSE" | jq -e '(.results | type == "object")' >/dev/null 2>&1; then
             echo "OK: movie/550/watch/providers"
           else
