@@ -89,11 +89,14 @@ async function readToken(request, secret, db) {
   }
 }
 
-async function tmdb(path, params, apiKey) {
+async function tmdb(path, params, credential) {
   const url = new URL(`https://api.themoviedb.org/3${path}`);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
-  url.searchParams.set("api_key", apiKey);
-  const response = await fetch(url, { headers: { accept: "application/json" } });
+  const headers = { accept: "application/json" };
+  // Accept both TMDB v3 API keys and v4 Read Access Tokens.
+  if (/^eyJ[A-Za-z0-9_-]+\./.test(credential)) headers.authorization = `Bearer ${credential}`;
+  else url.searchParams.set("api_key", credential);
+  const response = await fetch(url, { headers });
   if (!response.ok) throw new Error("TMDB request failed");
   return response.json();
 }
@@ -392,43 +395,42 @@ async function handleApi(request, env) {
 
   if (path.startsWith("/api/v1/tmdb/")) {
     if (request.method !== "GET") return json({ detail: "Method not allowed" }, 405);
-    if (!env.TMDB_API_KEY) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
-    const tmdbPath = path.slice("/api/v1/tmdb".length);
+    if (!(env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
+    const tmdbPath = path.slice("/api/v1/tmdb".length).replace(/\/+$/, "");
     const allowed =
       /^\/(?:trending\/(?:all|movie|tv)\/(?:day|week)|movie\/(?:popular|[0-9]+|[0-9]+\/watch\/providers)|tv\/(?:popular|[0-9]+|[0-9]+\/season\/[0-9]+|[0-9]+\/watch\/providers)|discover\/(?:movie|tv)|search\/(?:multi|person)|person\/[0-9]+(?:\/combined_credits)?)$/.test(tmdbPath);
-    if (!allowed) return json({ detail: "TMDB endpoint is not allowed" }, 404);
+    if (!allowed) return json({ detail: "TMDB endpoint is not allowed", path: tmdbPath }, 404);
     const params = Object.fromEntries(url.searchParams.entries());
-    try { return json(await tmdb(tmdbPath, params, env.TMDB_API_KEY)); }
-    catch { return json({ detail: "Не удалось получить данные каталога" }, 502); }
+    try { return json(await tmdb(tmdbPath, params, env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)); }
   }
 
   if (request.method === "GET" && path === "/api/v1/catalog/trending") {
-    if (!env.TMDB_API_KEY) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
+    if (!(env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
     const kind = url.searchParams.get("kind") || "movie";
     const page = Number(url.searchParams.get("page") || "1");
     if (!["movie", "tv"].includes(kind) || !Number.isInteger(page) || page < 1 || page > 500) {
       return json({ detail: "Некорректные параметры каталога" }, 400);
     }
-    try { return json(await tmdb(`/trending/${kind}/week`, { page }, env.TMDB_API_KEY)); }
+    try { return json(await tmdb(`/trending/${kind}/week`, { page }, (env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY))); }
     catch { return json({ detail: "Не удалось получить каталог TMDB" }, 502); }
   }
 
   if (request.method === "GET" && path === "/api/v1/catalog/detail") {
-    if (!env.TMDB_API_KEY) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
+    if (!(env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
     const kind = url.searchParams.get("kind") || "movie";
     const id = Number(url.searchParams.get("id"));
     if (!["movie", "tv"].includes(kind) || !Number.isSafeInteger(id) || id < 1) {
       return json({ detail: "Некорректные параметры карточки" }, 400);
     }
     try {
-      return json(await tmdb(`/${kind}/${id}`, { language: "ru-RU" }, env.TMDB_API_KEY));
+      return json(await tmdb(`/${kind}/${id}`, { language: "ru-RU" }, (env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)));
     } catch {
       return json({ detail: "Не удалось загрузить информацию о фильме или сериале" }, 502);
     }
   }
 
   if (request.method === "GET" && path === "/api/v1/catalog/search") {
-    if (!env.TMDB_API_KEY) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
+    if (!(env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
     const q = (url.searchParams.get("q") || "").trim();
     const kind = url.searchParams.get("kind") || "multi";
     const page = Number(url.searchParams.get("page") || "1");
@@ -436,7 +438,7 @@ async function handleApi(request, env) {
         !Number.isInteger(page) || page < 1 || page > 500) {
       return json({ detail: "Некорректный поисковый запрос" }, 400);
     }
-    try { return json(await tmdb(`/search/${kind}`, { query: q, page }, env.TMDB_API_KEY)); }
+    try { return json(await tmdb(`/search/${kind}`, { query: q, page }, (env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY))); }
     catch { return json({ detail: "Не удалось выполнить поиск TMDB" }, 502); }
   }
 
