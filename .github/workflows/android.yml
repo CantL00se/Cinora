@@ -6,17 +6,22 @@ on:
       - main
     paths:
       - ".github/workflows/android.yml"
+      - "CINORA-2.0.0-source.zip"
       - "scripts/**"
   workflow_dispatch:
 
 permissions:
   contents: read
-  actions: read
+
+concurrency:
+  group: cinora-android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     name: Build CINORA APK
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,62 +48,28 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Restore prepared CINORA source
-        uses: actions/download-artifact@v4
-        with:
-          name: CINORA-prepared-source
-          repository: ${{ github.repository }}
-          run-id: 50495265820
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/cinora-source
-
-      - name: Add local media choices to source picker
+      - name: Extract the source archive from this commit
         shell: bash
         run: |
           set -euo pipefail
           PROJECT="$RUNNER_TEMP/cinora-source"
+          mkdir -p "$PROJECT"
+          test -s "$GITHUB_WORKSPACE/CINORA-2.0.0-source.zip"
+          unzip -q "$GITHUB_WORKSPACE/CINORA-2.0.0-source.zip" -d "$PROJECT"
           test -f "$PROJECT/settings.gradle.kts"
           test -f "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"
-          PROJECT="$PROJECT" python3 - <<'PY'
-          from pathlib import Path
-          import os
-          p = Path(os.environ["PROJECT"]) / "app/src/main/java/ru/lumen/tv/ui/AppUi.kt"
-          s = p.read_text()
-          if "Text(\"Мои источники\"" not in s:
-              marker = '                            Text("Поиск видео по названию"'
-              if marker not in s:
-                  raise SystemExit("Local source picker marker not found in prepared source")
-              insert = '''                            Text("Мои источники", color = Accent, fontWeight = FontWeight.SemiBold)
-                            if (state.localMedia.isEmpty()) {
-                                Text("Локальные видео и собственные потоки появятся здесь после добавления.", color = TextMuted, fontSize = 12.sp)
-                            } else {
-                                state.localMedia.forEach { source ->
-                                    TextButton(onClick = {
-                                        val uri = source.sourceUri
-                                        if (!uri.isNullOrBlank()) {
-                                            val resume = state.progress.firstOrNull { it.id == source.id }?.positionMs ?: 0L
-                                            val request = PlaybackRequest(source, uri, resume)
-                                            if (resume > 0L) resumePrompt = request else playback = request
-                                            sourcePickerFor = null
-                                        }
-                                    }) {
-                                        Column(Modifier.fillMaxWidth()) {
-                                            Text(source.title, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(if (source.sourceUri?.startsWith("content://") == true) "Локальный файл" else "Пользовательский поток", color = TextMuted, fontSize = 11.sp)
-                                        }
-                                    }
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { sourcePickerFor = null; onPickLocalVideo() }) { Text("Добавить файл") }
-                                OutlinedButton(onClick = { sourcePickerFor = null; addStreamDialog = true }) { Text("Добавить HTTPS") }
-                            }
-          '''
-              s = s.replace(marker, insert + marker, 1)
-              p.write_text(s)
-          print("Local media and HTTPS source actions are available in the source chooser.")
-          PY
           echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
+
+      - name: Apply maintained legal playback and UI improvements
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/enable_legal_playback.py scripts/redesign_ui.py
+          python3 scripts/enable_legal_playback.py "$PROJECT"
+          python3 scripts/redesign_ui.py "$PROJECT"
+          test -f "$PROJECT/app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
+          grep -q 'Мои источники' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"
+          grep -q 'Настройки' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"
 
       - name: Upload prepared source for inspection
         uses: actions/upload-artifact@v4
@@ -136,15 +107,24 @@ jobs:
           }
           EOF
 
-      - name: Build debug APK
+      - name: Run unit tests and build debug APK
         shell: bash
         working-directory: ${{ runner.temp }}/cinora-source
         run: gradle --no-daemon --stacktrace --init-script "$RUNNER_TEMP/cinora-compat.init.gradle" clean testDebugUnitTest assembleDebug
+
+      - name: Verify APK output
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/cinora-source/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          sha256sum "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: CINORA-debug-apk
-          path: ${{ runner.temp }}/cinora-source/app/build/outputs/apk/debug/*.apk
+          path: ${{ env.APK_PATH }}
           if-no-files-found: error
           retention-days: 90
