@@ -408,22 +408,19 @@ async function handleApi(request, env) {
     } catch {
       return json({ detail: "Invalid TMDB path" }, 400);
     }
-    const segments = tmdbPath.split("/").filter(Boolean);
-    const isNumeric = value => /^[0-9]+$/.test(value);
-    const allowed =
-      (segments.length === 3 && segments[0] === "trending" &&
-        ["all", "movie", "tv"].includes(segments[1]) && ["day", "week"].includes(segments[2])) ||
-      (segments.length === 2 && segments[0] === "movie" && segments[1] === "popular") ||
-      (segments.length === 2 && segments[0] === "tv" && segments[1] === "popular") ||
-      (segments.length === 2 && segments[0] === "discover" && ["movie", "tv"].includes(segments[1])) ||
-      (segments.length === 2 && segments[0] === "search" && ["multi", "person"].includes(segments[1])) ||
-      (segments.length === 2 && ["movie", "tv", "person"].includes(segments[0]) && isNumeric(segments[1])) ||
-      (segments.length === 4 && segments[0] === "tv" && isNumeric(segments[1]) &&
-        segments[2] === "season" && isNumeric(segments[3])) ||
-      (segments.length === 3 && segments[0] === "person" && isNumeric(segments[1]) &&
-        segments[2] === "combined_credits") ||
-      (segments.length === 4 && ["movie", "tv"].includes(segments[0]) && isNumeric(segments[1]) &&
-        segments[2] === "watch" && segments[3] === "providers");
+    // Match complete, normalized TMDB paths. Regexes avoid segment-count edge cases
+    // and make the contract with Android's Retrofit @GET routes explicit.
+    const allowed = [
+      /^\\/trending\\/(?:all|movie|tv)\\/(?:day|week)$/,
+      /^\\/movie\\/popular$/,
+      /^\\/tv\\/popular$/,
+      /^\\/discover\\/(?:movie|tv)$/,
+      /^\\/search\\/(?:multi|person)$/,
+      /^\\/(?:movie|tv|person)\\/[0-9]+$/,
+      /^\\/tv\\/[0-9]+\\/season\\/[0-9]+$/,
+      /^\\/person\\/[0-9]+\\/combined_credits$/,
+      /^\\/(?:movie|tv)\\/[0-9]+\\/watch\\/providers$/
+    ].some(pattern => pattern.test(tmdbPath));
     if (!allowed) return json({ detail: "TMDB endpoint is not allowed", path: tmdbPath, segments }, 404);
     const params = Object.fromEntries(url.searchParams.entries());
     const credential = env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY;
