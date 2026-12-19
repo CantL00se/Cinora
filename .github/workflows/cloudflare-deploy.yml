@@ -65,6 +65,16 @@ jobs:
             BODY="$(curl --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -w '\nHTTP_STATUS:%{http_code}' "$BASE/$ENDPOINT" 2>&1 || true)"
             STATUS="${BODY##*HTTP_STATUS:}"
             RESPONSE="${BODY%
+            if [ "$STATUS" = "200" ] && printf '%s' "$RESPONSE" | jq -e '(.results | type == "array")' >/dev/null 2>&1; then
+              echo "OK: $ENDPOINT ($(printf '%s' "$RESPONSE" | jq '.results | length') results)"
+            else
+              echo "FAILED: $ENDPOINT HTTP $STATUS"
+              printf '%s\n' "$RESPONSE" | head -c 1500
+              echo
+              FAILED=1
+            fi
+          done
+          exit "$FAILED"
 \n'HTTP_STATUS:*}"
             if [ "$STATUS" = "200" ] && printf '%s' "$RESPONSE" | jq -e '(.results | type == "array")' >/dev/null 2>&1; then
               echo "OK: $ENDPOINT ($(printf '%s' "$RESPONSE" | jq '.results | length') results)"
