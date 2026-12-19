@@ -18,7 +18,14 @@ replacement = """    private val api: TmdbApi by lazy {
                 val request = chain.request().newBuilder()
                     .header("accept", "application/json")
                     .build()
-                chain.proceed(request)
+                val response = chain.proceed(request)
+                if (!response.isSuccessful) {
+                    val status = response.code
+                    val route = request.url.encodedPath
+                    response.close()
+                    throw IOException("HTTP $status at $route")
+                }
+                response
             }
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(25, TimeUnit.SECONDS)
@@ -34,7 +41,7 @@ replacement = """    private val api: TmdbApi by lazy {
 
 """
 text = text[:start] + replacement + text[end:]
-text = text.replace("import ru.lumen.tv.BuildConfig\n", "")
+text = text.replace("import ru.lumen.tv.BuildConfig\n", "")\ntext = text.replace("import java.util.UUID\n", "import java.io.IOException\nimport java.util.UUID\n", 1)
 text = text.replace("import okhttp3.Interceptor\n", "")
 text = text.replace("        requireTmdbToken()\n", "")
 if "requireTmdbToken" in text or "BuildConfig.TMDB_ACCESS_TOKEN" in text:
