@@ -133,6 +133,12 @@ jobs:
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
           sha256sum "$APK"
 
+      - name: Verify APK package metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK_PATH" | grep -E "^package: name='"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
