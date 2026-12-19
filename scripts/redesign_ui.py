@@ -127,7 +127,7 @@ if player.exists():
     ps = player.read_text()
     back = "import androidx.activity.compose.BackHandler"
     if "import androidx.compose.animation.AnimatedVisibility" not in ps:
-        ps = ps.replace(back, back + "\\n" + """import androidx.compose.animation.AnimatedVisibility
+        ps = ps.replace(back, back + "\n" + """import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
