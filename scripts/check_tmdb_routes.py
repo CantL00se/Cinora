@@ -1,15 +1,28 @@
 #!/usr/bin/env python3
-"""Verify every Retrofit endpoint is covered by the CINORA Worker allowlist."""
+"""Verify Android Retrofit routes and the configured CINORA Worker base URL."""
 from pathlib import Path
 import re
 import sys
 
 project = Path(sys.argv[1])
 api = project / "app/src/main/java/ru/lumen/tv/data/TmdbApi.kt"
-if not api.is_file():
-    raise SystemExit(f"TMDB API interface not found: {api}")
+repository = project / "app/src/main/java/ru/lumen/tv/data/AppRepository.kt"
+if not api.is_file() or not repository.is_file():
+    raise SystemExit("TMDB API or repository source is missing")
 
-routes = re.findall(r'@GET\("([^"]+)"\)', api.read_text(encoding="utf-8"))
+api_text = api.read_text(encoding="utf-8")
+repository_text = repository.read_text(encoding="utf-8")
+routes = re.findall(r'@GET\("([^"]+)"\)', api_text)
+base_url = re.search(r'\.baseUrl\("([^"]+)"\)', repository_text)
+expected_base = "https://cinora.mkrasnov625.workers.dev/api/v1/tmdb/"
+if not base_url or base_url.group(1) != expected_base:
+    actual = base_url.group(1) if base_url else "not found"
+    raise SystemExit(f"Unexpected TMDB Worker base URL: {actual}")
+
+unsafe = [route for route in routes if route.startswith("/") or ".." in route.split("/") or "?" in route or "#" in route]
+if unsafe:
+    raise SystemExit("Retrofit routes must stay inside the Worker API prefix: " + ", ".join(unsafe))
+
 allowed = [
     re.compile(r"trending/(?:all|movie|tv)/(?:day|week)"),
     re.compile(r"movie/popular"),
@@ -25,4 +38,6 @@ if missing:
     raise SystemExit("Worker route allowlist does not cover Retrofit endpoints: " + ", ".join(missing))
 if not routes:
     raise SystemExit("No Retrofit @GET routes were found")
-print(f"TMDB route contract passed: {len(routes)} Retrofit endpoints are covered by the Worker allowlist.")
+if "../catalog/home" in api_text or "catalog/home" in api_text:
+    raise SystemExit("The Android client must not call the obsolete aggregate /catalog/home route")
+print(f"TMDB route contract passed: {len(routes)} Retrofit endpoints, safe relative paths, and the expected Worker base URL.")
