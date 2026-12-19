@@ -138,7 +138,7 @@ source_replacement = source_anchor + '''
                                         val uri = source.sourceUri
                                         if (!uri.isNullOrBlank()) {
                                             val progress = state.progress.firstOrNull { it.id == source.id }
-                                            playback = PlaybackRequest(providerItem, uri, progress?.positionMs ?: 0L)
+                                            playback = PlaybackRequest(source, uri, progress?.positionMs ?: 0L)
                                             sourcePickerFor = null
                                         }
                                     }) {
