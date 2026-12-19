@@ -400,7 +400,7 @@ async function handleApi(request, env) {
     // prefix separate so nested paths cannot accidentally bypass validation.
     let tmdbPath;
     try {
-      tmdbPath = decodeURIComponent(path.slice("/api/v1/tmdb".length)).replace(/\\/+$/, "");
+      tmdbPath = decodeURIComponent(path.slice("/api/v1/tmdb".length)).replace(/\/+$/, "");
     } catch {
       return json({ detail: "Invalid TMDB path" }, 400);
     }
