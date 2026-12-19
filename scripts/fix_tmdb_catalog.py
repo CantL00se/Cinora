@@ -41,7 +41,8 @@ replacement = """    private val api: TmdbApi by lazy {
 
 """
 text = text[:start] + replacement + text[end:]
-text = text.replace("import ru.lumen.tv.BuildConfig\n", "")\ntext = text.replace("import java.util.UUID\n", "import java.io.IOException\nimport java.util.UUID\n", 1)
+text = text.replace("import ru.lumen.tv.BuildConfig\n", "")
+text = text.replace("import java.util.UUID\n", "import java.io.IOException\nimport java.util.UUID\n", 1)
 text = text.replace("import okhttp3.Interceptor\n", "")
 text = text.replace("        requireTmdbToken()\n", "")
 if "requireTmdbToken" in text or "BuildConfig.TMDB_ACCESS_TOKEN" in text:
