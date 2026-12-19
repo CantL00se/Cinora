@@ -109,6 +109,7 @@ jobs:
           fi
           # Exercise every distinct route used by the Android Retrofit interface.
           for CHECK in \
+            "catalog/home?language=ru-RU|(.trending.results | type == \"array\") and (.movies.results | type == \"array\") and (.series.results | type == \"array\")" \
             "movie/550?language=ru-RU|has(\"id\")" \
             "tv/1399?language=ru-RU|has(\"id\")" \
             "tv/1399/season/1?language=ru-RU|(.episodes | type == \"array\")" \
@@ -131,13 +132,14 @@ jobs:
             fi
           done
 
+          ORIGIN="https://cinora.mkrasnov625.workers.dev"
           for CHECK in \
             "/api/v1/sources|(.sources | type == \"array\")" \
             "/api/v1/sources/free?region=DE|(.sources | type == \"array\")" \
             "/api/v1/health|(.status == \"ok\")"; do
             ENDPOINT="${CHECK%%|*}"
             FILTER="${CHECK#*|}"
-            STATUS="$(curl --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -o "$RUNNER_TEMP/route.json" -w '%{http_code}' "https://cinora.mkrasnov625.workers.dev$ENDPOINT" || true)"
+            STATUS="$(curl --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -o "$RUNNER_TEMP/route.json" -w '%{http_code}' "$ORIGIN$ENDPOINT" || true)"
             RESPONSE="$(cat "$RUNNER_TEMP/route.json" 2>/dev/null || true)"
             if [ "$STATUS" = "200" ] && printf '%s' "$RESPONSE" | jq -e "$FILTER" >/dev/null 2>&1; then
               echo "OK: $ENDPOINT"
