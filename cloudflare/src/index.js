@@ -395,7 +395,7 @@ async function handleApi(request, env) {
 
   if (path.startsWith("/api/v1/tmdb/")) {
     if (request.method !== "GET") return json({ detail: "Method not allowed" }, 405);
-    if (!(env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
+    if (!(env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)) return json({ detail: "TMDB credential is missing in this Worker deployment", configured: { accessToken: Boolean(env.TMDB_ACCESS_TOKEN), apiKey: Boolean(env.TMDB_API_KEY) } }, 503);
     // Normalize the suffix before checking the allowlist. Keep the public API
     // prefix separate so nested paths cannot accidentally bypass validation.
     let tmdbPath;
@@ -427,7 +427,7 @@ async function handleApi(request, env) {
   }
 
   if (request.method === "GET" && path === "/api/v1/catalog/trending") {
-    if (!(env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
+    if (!(env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)) return json({ detail: "TMDB credential is missing in this Worker deployment", configured: { accessToken: Boolean(env.TMDB_ACCESS_TOKEN), apiKey: Boolean(env.TMDB_API_KEY) } }, 503);
     const kind = url.searchParams.get("kind") || "movie";
     const page = Number(url.searchParams.get("page") || "1");
     if (!["movie", "tv"].includes(kind) || !Number.isInteger(page) || page < 1 || page > 500) {
@@ -438,7 +438,7 @@ async function handleApi(request, env) {
   }
 
   if (request.method === "GET" && path === "/api/v1/catalog/detail") {
-    if (!(env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
+    if (!(env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)) return json({ detail: "TMDB credential is missing in this Worker deployment", configured: { accessToken: Boolean(env.TMDB_ACCESS_TOKEN), apiKey: Boolean(env.TMDB_API_KEY) } }, 503);
     const kind = url.searchParams.get("kind") || "movie";
     const id = Number(url.searchParams.get("id"));
     if (!["movie", "tv"].includes(kind) || !Number.isSafeInteger(id) || id < 1) {
@@ -452,7 +452,7 @@ async function handleApi(request, env) {
   }
 
   if (request.method === "GET" && path === "/api/v1/catalog/search") {
-    if (!(env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)) return json({ detail: "TMDB_API_KEY не настроен на сервере" }, 503);
+    if (!(env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)) return json({ detail: "TMDB credential is missing in this Worker deployment", configured: { accessToken: Boolean(env.TMDB_ACCESS_TOKEN), apiKey: Boolean(env.TMDB_API_KEY) } }, 503);
     const q = (url.searchParams.get("q") || "").trim();
     const kind = url.searchParams.get("kind") || "multi";
     const page = Number(url.searchParams.get("page") || "1");
