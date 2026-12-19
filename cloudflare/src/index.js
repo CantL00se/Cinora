@@ -397,6 +397,26 @@ async function handleApi(request, env) {
     return user ? json(user) : json({ detail: "Требуется вход или срок сессии истёк" }, 401);
   }
 
+  if (request.method === "GET" && path === "/api/v1/catalog/home") {
+    const credential = env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY;
+    if (!credential) return json({ detail: "TMDB credential is missing in this Worker deployment" }, 503);
+    const params = { language: url.searchParams.get("language") || "ru-RU", page: 1 };
+    try {
+      const [trending, movies, series] = await Promise.all([
+        tmdb("/trending/all/day", { language: params.language }, credential)
+          .catch(() => tmdb("/trending/movie/day", { language: params.language }, credential)),
+        tmdb("/movie/popular", params, credential),
+        tmdb("/tv/popular", params, credential)
+      ]);
+      return json({ trending, movies, series });
+    } catch (error) {
+      return json({
+        detail: "Не удалось загрузить главную подборку",
+        upstream_status: Number.isInteger(error && error.status) ? error.status : null
+      }, 502);
+    }
+  }
+
   if (path.startsWith("/api/v1/tmdb/")) {
     if (request.method !== "GET") return json({ detail: "Method not allowed" }, 405);
     if (!(env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY)) return json({ detail: "TMDB credential is missing in this Worker deployment", configured: { accessToken: Boolean(env.TMDB_ACCESS_TOKEN), apiKey: Boolean(env.TMDB_API_KEY) } }, 503);
