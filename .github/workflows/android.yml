@@ -65,11 +65,10 @@ jobs:
           p = Path(os.environ["PROJECT"]) / "app/src/main/java/ru/lumen/tv/ui/AppUi.kt"
           s = p.read_text()
           if "Text(\"Мои источники\"" not in s:
-              anchor = '''                        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                            Text("Поиск видео по названию", color = Accent, fontWeight = FontWeight.SemiBold)
-          '''
-              replacement = '''                        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                            Text("Мои источники", color = Accent, fontWeight = FontWeight.SemiBold)
+              marker = '                            Text("Поиск видео по названию"'
+              if marker not in s:
+                  raise SystemExit("Local source picker marker not found in prepared source")
+              insert = '''                            Text("Мои источники", color = Accent, fontWeight = FontWeight.SemiBold)
                             if (state.localMedia.isEmpty()) {
                                 Text("Локальные видео и собственные потоки появятся здесь после добавления.", color = TextMuted, fontSize = 12.sp)
                             } else {
@@ -94,11 +93,8 @@ jobs:
                                 OutlinedButton(onClick = { sourcePickerFor = null; onPickLocalVideo() }) { Text("Добавить файл") }
                                 OutlinedButton(onClick = { sourcePickerFor = null; addStreamDialog = true }) { Text("Добавить HTTPS") }
                             }
-                            Text("Поиск видео по названию", color = Accent, fontWeight = FontWeight.SemiBold)
           '''
-              if anchor not in s:
-                  raise SystemExit("Local source picker anchor not found in prepared source")
-              s = s.replace(anchor, replacement, 1)
+              s = s.replace(marker, insert + marker, 1)
               p.write_text(s)
           print("Local media and HTTPS source actions are available in the source chooser.")
           PY
