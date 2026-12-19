@@ -326,11 +326,20 @@ def ui(source):
         raise SystemExit("Source chooser UI anchor missing")
     return source.replace(old, new, 1)
 
-edit("data/MediaModels.kt", models, "Archive data models")
-edit("data/TmdbApi.kt", api, "Internet Archive API endpoint")
-edit("data/AppRepository.kt", repository, "licensed Archive repository")
-edit("ui/AppViewModel.kt", viewmodel, "Archive search state")
-edit("ui/AppUi.kt", ui, "Archive source chooser and player launch")
+# Archive search is optional for source archives whose repository API has a
+# different shape. Avoid partially patching models/API when the repository
+# insertion point is absent.
+repository_path = root / "data/AppRepository.kt"
+repository_source = repository_path.read_text() if repository_path.exists() else ""
+archive_anchor = "    suspend fun watchOptions(item: CatalogItem): Pair<String, List<WatchOption>> {"
+if archive_anchor in repository_source:
+    edit("data/MediaModels.kt", models, "Archive data models")
+    edit("data/TmdbApi.kt", api, "Internet Archive API endpoint")
+    edit("data/AppRepository.kt", repository, "licensed Archive repository")
+    edit("ui/AppViewModel.kt", viewmodel, "Archive search state")
+    edit("ui/AppUi.kt", ui, "Archive source chooser and player launch")
+else:
+    print("Archive integration skipped: repository API anchor is not present in this source archive")
 
 
 def platform_ui(source):
