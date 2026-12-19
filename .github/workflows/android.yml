@@ -5,14 +5,13 @@ on:
     branches:
       - main
     paths:
-      - "CINORA-2.0.0-source.zip"
       - ".github/workflows/android.yml"
-      - "scripts/enable_legal_playback.py"
-      - "scripts/redesign_ui.py"
+      - "scripts/**"
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -31,9 +30,7 @@ jobs:
       - name: Prepare Android SDK
         shell: bash
         run: |
-          set -eu
-          set +o pipefail
-          set -x
+          set -euo pipefail
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses
@@ -44,208 +41,72 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Extract and prepare source
+      - name: Restore prepared CINORA source
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euxo pipefail
-          unzip -o CINORA-2.0.0-source.zip -d "$RUNNER_TEMP/cinora-source"
-          PROJECT="$RUNNER_TEMP/cinora-source/CINORA"
+          set -euo pipefail
+          PROJECT="$RUNNER_TEMP/cinora-source"
+          mkdir -p "$PROJECT"
+          # This is the last verified prepared-source artifact. It contains the
+          # already-applied API, player and UI compatibility changes.
+          gh run download 50495265820 --repo "$GITHUB_REPOSITORY" \
+            --name CINORA-prepared-source --dir "$PROJECT"
           test -f "$PROJECT/settings.gradle.kts"
-          APP_BUILD="$PROJECT/app/build.gradle.kts"
-          sed -i \
-            -e 's/compileSdk = 37/compileSdk = 36/' \
-            -e 's/targetSdk = 37/targetSdk = 36/' \
-            -e 's/compose-bom:2026.12.00/compose-bom:2024.12.01/' \
-            -e 's/activity-compose:1.13.0/activity-compose:1.12.2/' \
-            -e 's/activity-ktx:1.13.0/activity-ktx:1.12.2/' \
-            "$APP_BUILD"
-          printf '\nandroid.builtInKotlin=false\nandroid.newDsl=false\n' >> "$PROJECT/gradle.properties"
-          PLAYER_SCREEN="$(find "$PROJECT/app/src" -type f -name 'PlayerScreen.kt' -print -quit)"
-          if [ -n "$PLAYER_SCREEN" ]; then
-            sed -i \
-              -e '/^import androidx.compose.ui.input.key.nativeKeyEvent$/d' \
-              -e '/^import androidx.compose.ui.input.key.KeyEventType$/a\import androidx.compose.ui.input.key.key' \
-              -e 's/event\.nativeKeyEvent\.keyCode/event.key.keyCode.toInt()/g' \
-              "$PLAYER_SCREEN"
-          fi
-          if [ -n "$PLAYER_SCREEN" ]; then
-            echo "===== PlayerScreen.kt lines 1-65 ====="
-            nl -ba "$PLAYER_SCREEN" | sed -n '1,65p'
-            echo "===== nativeKeyEvent usages ====="
-            grep -n -C 5 'nativeKeyEvent' "$PLAYER_SCREEN" || true
-            echo "===== Compose dependencies ====="
-            grep -nE 'compose|activity|lifecycle' "$APP_BUILD" || true
-          fi
-          PROJECT="$PROJECT" python3 - <<'PY'
-          from pathlib import Path
-          import os, re
-          path = Path(os.environ["PROJECT"]) / "app/src/main/java/ru/lumen/tv/data/AppRepository.kt"
-          source = path.read_text()
-          source = source.replace(
-              'val token = BuildConfig.TMDB_ACCESS_TOKEN.trim()',
-              'val token = ""'
-          )
-          source = source.replace(
-              'baseUrl("https://api.themoviedb.org/3/")',
-              'baseUrl("https://cinora.mkrasnov625.workers.dev/api/v1/tmdb/")'
-          )
-          source, count = re.subn(
-              r'    private fun requireTmdbToken\(\) \{.*?\n    \}',
-              '    private fun requireTmdbToken() { /* TMDB is accessed through the CINORA API. */ }',
-              source,
-              count=1,
-              flags=re.S
-          )
-          if count != 1:
-              raise SystemExit("Could not patch Android TMDB token guard")
-          path.write_text(source)
-          print("Android catalog now uses the CINORA Cloudflare API.")
-          PY
+          test -f "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"
           PROJECT="$PROJECT" python3 - <<'PY'
           from pathlib import Path
           import os
-          root = Path(os.environ["PROJECT"]) / "app/src/main/java/ru/lumen/tv"
-          def edit(rel, old, new, label):
-              p = root / rel
-              s = p.read_text()
-              if old not in s: raise SystemExit("Patch anchor missing: " + label)
-              p.write_text(s.replace(old, new, 1))
-          edit("data/TmdbApi.kt", '    @GET("search/person")', '''    @GET("movie/{id}/watch/providers")
-              suspend fun movieWatchProviders(@Path("id") id: Int): WatchProvidersResponse
-
-              @GET("tv/{id}/watch/providers")
-              suspend fun seriesWatchProviders(@Path("id") id: Int): WatchProvidersResponse
-
-              @GET("search/person")''', "TMDB provider endpoints")
-          p = root / "data/MediaModels.kt"
-          p.write_text(p.read_text() + """
-          
-          data class WatchProvidersResponse(val results: Map<String, WatchProviderRegion> = emptyMap())
-          data class WatchProviderRegion(
-              val link: String? = null,
-              val flatrate: List<WatchProvider> = emptyList(),
-              val free: List<WatchProvider> = emptyList(),
-              val ads: List<WatchProvider> = emptyList(),
-              val rent: List<WatchProvider> = emptyList(),
-              val buy: List<WatchProvider> = emptyList()
-          )
-          data class WatchProvider(
-              @SerializedName("provider_id") val providerId: Int,
-              @SerializedName("provider_name") val providerName: String,
-              @SerializedName("logo_path") val logoPath: String? = null,
-              @SerializedName("display_priority") val displayPriority: Int = 0
-          )
-          data class WatchOption(val provider: WatchProvider, val access: String, val url: String)
-          """)
-          p = root / "data/AppRepository.kt"
+          p = Path(os.environ["PROJECT"]) / "app/src/main/java/ru/lumen/tv/ui/AppUi.kt"
           s = p.read_text()
-          anchor = "    suspend fun seasons(item: CatalogItem): List<SeasonInfo> {"
-          method = """    suspend fun watchOptions(item: CatalogItem): Pair<String, List<WatchOption>> {
-                  val id = item.tmdbId ?: return "" to emptyList()
-                  val response = if (item.mediaType == "tv") api.seriesWatchProviders(id) else api.movieWatchProviders(id)
-                  val country = java.util.Locale.getDefault().country.uppercase().ifBlank { "US" }
-                  val region = response.results[country] ?: response.results["US"] ?: return country to emptyList()
-                  val url = region.link?.takeIf { it.startsWith("https://") } ?: return country to emptyList()
-                  val options = buildList {
-                      region.free.forEach { add(WatchOption(it, "Бесплатно", url)) }
-                      region.ads.forEach { add(WatchOption(it, "Бесплатно с рекламой", url)) }
-                  }.distinctBy { it.provider.providerId }
-                  return country to options
-              }
-
-          """
-          if anchor not in s: raise SystemExit("Patch anchor missing: repository")
-          p.write_text(s.replace(anchor, method + anchor, 1))
-          p = root / "ui/AppViewModel.kt"
-          s = p.read_text()
-          s = s.replace("import ru.lumen.tv.data.PersonInfo", "import ru.lumen.tv.data.PersonInfo\nimport ru.lumen.tv.data.WatchOption", 1)
-          s = s.replace("    val people: List<PersonInfo> = emptyList(),", "    val people: List<PersonInfo> = emptyList(),\n    val watchOptions: List<WatchOption> = emptyList(),\n    val watchRegion: String = \"\",\n    val watchLoading: Boolean = false,", 1)
-          anchor = "    fun loadSeasons(item: CatalogItem) {"
-          method = """    fun loadWatchOptions(item: CatalogItem) {
-                  viewModelScope.launch {
-                      _state.update { it.copy(watchLoading = true, watchOptions = emptyList(), watchRegion = "") }
-                      try {
-                          val (region, options) = repository.watchOptions(item)
-                          _state.update { it.copy(watchLoading = false, watchRegion = region, watchOptions = options) }
-                      } catch (e: Exception) {
-                          _state.update { it.copy(watchLoading = false, watchOptions = emptyList(), error = e.localizedMessage ?: "Не удалось найти площадки просмотра") }
-                      }
-                  }
-              }
-
-          """
-          if anchor not in s: raise SystemExit("Patch anchor missing: viewmodel")
-          p.write_text(s.replace(anchor, method + anchor, 1))
-          p = root / "ui/AppUi.kt"
-          s = p.read_text()
-          s = s.replace("import androidx.activity.compose.BackHandler", "import android.content.Intent\nimport android.net.Uri\nimport androidx.compose.ui.platform.LocalContext\nimport androidx.activity.compose.BackHandler", 1)
-          s = s.replace("onPlay = { sourcePickerFor = details },", "onPlay = { sourcePickerFor = details; viewModel.loadWatchOptions(details) },", 1)
-          old = """            val sourceItem = sourcePickerFor
-                      if (sourceItem != null && playback == null) {
-                          SourcePickerDialog(
-                              content = sourceItem,
-                              sources = state.localMedia,
-                              onDismiss = { sourcePickerFor = null },
-                              onPickLocal = onPickLocalVideo,
-                              onAddUrl = { addStreamDialog = true },
-                              onSelect = { source ->
-                                  val resume = state.progress.firstOrNull { it.id == sourceItem.id }?.positionMs ?: 0L
-                                  val request = PlaybackRequest(sourceItem, source.sourceUri!!, resume)
-                                  if (resume > 0L) resumePrompt = request else playback = request
-                                  sourcePickerFor = null
-                              }
-                          )
-                      }
-
-          """
-          new = """            val providerItem = sourcePickerFor
-                      if (providerItem != null && playback == null) {
-                          val context = LocalContext.current
-                          AlertDialog(
-                              onDismissRequest = { sourcePickerFor = null },
-                              title = { Text("Бесплатный просмотр") },
-                              text = {
-                                  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                                      Text("Регион: \${state.watchRegion.ifBlank { java.util.Locale.getDefault().country }}", color = TextMuted)
-                                      if (state.watchLoading) {
-                                          CircularProgressIndicator()
-                                          Text("Ищем доступные площадки…")
-                                      } else if (state.watchOptions.isEmpty()) {
-                                          Text("Бесплатные площадки для этого региона не найдены. Попробуйте другой фильм или сериал.")
-                                      } else {
-                                          state.watchOptions.forEach { option ->
-                                              TextButton(onClick = {
-                                                  runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(option.url))) }
-                                                  sourcePickerFor = null
-                                              }) {
-                                                  Column {
-                                                      Text(option.provider.providerName, fontWeight = FontWeight.SemiBold)
-                                                      Text(option.access, color = TextMuted, fontSize = 12.sp)
-                                                  }
-                                              }
-                                          }
-                                      }
-                                  }
-                              },
-                              confirmButton = { TextButton(onClick = { sourcePickerFor = null }) { Text("Закрыть") } }
-                          )
-                      }
-
-          """
-          if old not in s: raise SystemExit("Patch anchor missing: source picker UI")
-          p.write_text(s.replace(old, new, 1))
-          print("Added region-aware TMDB watch-provider lookup and provider chooser.")
+          if "Text(\"Мои источники\"" not in s:
+              anchor = '''                        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                            Text("Поиск видео по названию", color = Accent, fontWeight = FontWeight.SemiBold)
+          '''
+              replacement = '''                        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                            Text("Мои источники", color = Accent, fontWeight = FontWeight.SemiBold)
+                            if (state.localMedia.isEmpty()) {
+                                Text("Локальные видео и собственные потоки появятся здесь после добавления.", color = TextMuted, fontSize = 12.sp)
+                            } else {
+                                state.localMedia.forEach { source ->
+                                    TextButton(onClick = {
+                                        val uri = source.sourceUri
+                                        if (!uri.isNullOrBlank()) {
+                                            val resume = state.progress.firstOrNull { it.id == source.id }?.positionMs ?: 0L
+                                            val request = PlaybackRequest(source, uri, resume)
+                                            if (resume > 0L) resumePrompt = request else playback = request
+                                            sourcePickerFor = null
+                                        }
+                                    }) {
+                                        Column(Modifier.fillMaxWidth()) {
+                                            Text(source.title, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(if (source.sourceUri?.startsWith("content://") == true) "Локальный файл" else "Пользовательский поток", color = TextMuted, fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { sourcePickerFor = null; onPickLocalVideo() }) { Text("Добавить файл") }
+                                OutlinedButton(onClick = { sourcePickerFor = null; addStreamDialog = true }) { Text("Добавить HTTPS") }
+                            }
+                            Text("Поиск видео по названию", color = Accent, fontWeight = FontWeight.SemiBold)
+          '''
+              if anchor not in s:
+                  raise SystemExit("Local source picker anchor not found in prepared source")
+              s = s.replace(anchor, replacement, 1)
+              p.write_text(s)
+          print("Local media and HTTPS source actions are available in the source chooser.")
           PY
-          python3 "$GITHUB_WORKSPACE/scripts/redesign_ui.py" "$PROJECT"
-          python3 "$GITHUB_WORKSPACE/scripts/enable_legal_playback.py" "$PROJECT"
-          echo "Project prepared at $PROJECT"
+          echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
 
-      - name: Upload prepared source for integration review
+      - name: Upload prepared source for inspection
         uses: actions/upload-artifact@v4
         with:
           name: CINORA-prepared-source
-          path: ${{ runner.temp }}/cinora-source/CINORA
+          path: ${{ runner.temp }}/cinora-source
           if-no-files-found: error
+          retention-days: 30
 
       - name: Align compatible transitive libraries
         shell: bash
@@ -277,18 +138,13 @@ jobs:
 
       - name: Build debug APK
         shell: bash
-        working-directory: ${{ runner.temp }}/cinora-source/CINORA
-        run: gradle --no-daemon --stacktrace --init-script "$RUNNER_TEMP/cinora-compat.init.gradle" clean assembleDebug
+        working-directory: ${{ runner.temp }}/cinora-source
+        run: gradle --no-daemon --stacktrace --init-script "$RUNNER_TEMP/cinora-compat.init.gradle" clean testDebugUnitTest assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: CINORA-debug-apk
-          path: ${{ runner.temp }}/cinora-source/CINORA/app/build/outputs/apk/debug/*.apk
+          path: ${{ runner.temp }}/cinora-source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
-# Manual validation trigger: Android build workflow.
-
-# Rebuild after legal-license validation correction.
-
-# Rebuild after adding Wikimedia Commons and expanded official free sources.
+          retention-days: 90
