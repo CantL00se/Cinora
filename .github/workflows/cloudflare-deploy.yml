@@ -109,7 +109,6 @@ jobs:
           fi
           # Exercise every distinct route used by the Android Retrofit interface.
           for CHECK in \
-            "catalog/home?language=ru-RU|(.trending.results | type == \"array\") and (.movies.results | type == \"array\") and (.series.results | type == \"array\")" \
             "movie/550?language=ru-RU|has(\"id\")" \
             "tv/1399?language=ru-RU|has(\"id\")" \
             "tv/1399/season/1?language=ru-RU|(.episodes | type == \"array\")" \
@@ -134,6 +133,7 @@ jobs:
 
           ORIGIN="https://cinora.mkrasnov625.workers.dev"
           for CHECK in \
+            "/api/v1/catalog/home?language=ru-RU|(.trending.results | type == \"array\") and (.movies.results | type == \"array\") and (.series.results | type == \"array\")" \
             "/api/v1/sources|(.sources | type == \"array\")" \
             "/api/v1/sources/free?region=DE|(.sources | type == \"array\")" \
             "/api/v1/health|(.status == \"ok\")"; do
