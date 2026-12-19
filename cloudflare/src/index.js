@@ -404,24 +404,43 @@ async function handleApi(request, env) {
     // prefix separate so nested paths cannot accidentally bypass validation.
     let tmdbPath;
     try {
-      tmdbPath = decodeURIComponent(path.slice("/api/v1/tmdb".length)).replace(/\/+$/, "");
+      // Decode each path segment independently. A malformed escape must never
+      // turn a valid sibling route into a generic 404.
+      const rawSuffix = path.slice("/api/v1/tmdb".length);
+      tmdbPath = rawSuffix.split("/").map((part, index) =>
+        index === 0 ? "" : decodeURIComponent(part)
+      ).join("/").replace(/\/+$/, "");
     } catch {
       return json({ detail: "Invalid TMDB path" }, 400);
     }
-    // Match complete, normalized TMDB paths. Regexes avoid segment-count edge cases
-    // and make the contract with Android's Retrofit @GET routes explicit.
-    const allowed = [
-      /^\/trending\/(?:all|movie|tv)\/(?:day|week)$/,
-      /^\/movie\/popular$/,
-      /^\/tv\/popular$/,
-      /^\/discover\/(?:movie|tv)$/,
-      /^\/search\/(?:multi|person)$/,
+
+    // Explicit route contract shared with the Android Retrofit interface.
+    // Keep exact known routes in addition to the parameterized patterns.
+    const exactRoutes = new Set([
+      "/trending/all/day",
+      "/trending/all/week",
+      "/trending/movie/day",
+      "/trending/movie/week",
+      "/trending/tv/day",
+      "/trending/tv/week",
+      "/movie/popular",
+      "/tv/popular",
+      "/discover/movie",
+      "/discover/tv",
+      "/search/multi",
+      "/search/person"
+    ]);
+    const parameterizedRoutes = [
       /^\/(?:movie|tv|person)\/[0-9]+$/,
       /^\/tv\/[0-9]+\/season\/[0-9]+$/,
       /^\/person\/[0-9]+\/combined_credits$/,
       /^\/(?:movie|tv)\/[0-9]+\/watch\/providers$/
-    ].some(pattern => pattern.test(tmdbPath));
-    if (!allowed) return json({ detail: "TMDB endpoint is not allowed", path: tmdbPath, segments }, 404);
+    ];
+    const allowed = exactRoutes.has(tmdbPath) ||
+      parameterizedRoutes.some(pattern => pattern.test(tmdbPath));
+    if (!allowed) {
+      return json({ detail: "TMDB endpoint is not allowed", path: tmdbPath }, 404);
+    }
     const params = Object.fromEntries(url.searchParams.entries());
     const credential = env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY;
     try {
