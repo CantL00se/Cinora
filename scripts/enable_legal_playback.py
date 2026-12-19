@@ -467,14 +467,14 @@ fun PlatformVideoDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier) {
                         Text(provider, color = Color.White, fontSize = 18.sp)
                         Text("Поиск: $query", color = Color(0xFFB7B8C6), fontSize = 12.sp)
                     }
                     TextButton(onClick = onDismiss) { Text("Закрыть") }
                 }
                 AndroidView(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier.fillMaxWidth().height(560.dp),
                     factory = { context ->
                         WebView(context).apply {
                             webView = this
