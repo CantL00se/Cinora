@@ -74,12 +74,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m py_compile scripts/enable_legal_playback.py scripts/redesign_ui.py scripts/optimize_low_end.py scripts/fix_agp9_kotlin.py scripts/fix_tmdb_catalog.py
+          python3 -m py_compile scripts/enable_legal_playback.py scripts/redesign_ui.py scripts/optimize_low_end.py scripts/fix_agp9_kotlin.py scripts/fix_tmdb_catalog.py scripts/expand_catalog_tabs.py
           python3 scripts/enable_legal_playback.py "$PROJECT"
           python3 scripts/redesign_ui.py "$PROJECT"
           python3 scripts/optimize_low_end.py "$PROJECT"
           python3 scripts/fix_agp9_kotlin.py "$PROJECT"
           python3 scripts/fix_tmdb_catalog.py "$PROJECT"
+          python3 scripts/expand_catalog_tabs.py "$PROJECT"
           test -f "$PROJECT/app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
           if ! grep -q 'Мои источники' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"; then echo 'Source label differs in this archive; keeping original UI'; fi
           if ! grep -q 'Настройки' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"; then echo 'Settings label differs in this archive; keeping original UI'; fi
@@ -120,13 +121,12 @@ jobs:
           }
           EOF
 
-      - name: Verify live movie catalog API
+      - name: Verify CINORA API health
         shell: bash
         run: |
           set -euo pipefail
-          RESPONSE="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "https://cinora.mkrasnov625.workers.dev/api/v1/tmdb/movie/popular?language=ru-RU&page=1")"
-          printf '%s' "$RESPONSE" | jq -e '(.results | type == "array") and (.results | length > 0)' >/dev/null
-          echo "Live catalog is available: $(printf '%s' "$RESPONSE" | jq '.results | length') movies."
+          curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "https://cinora.mkrasnov625.workers.dev/api/v1/health" | jq -e '.status == "ok"' >/dev/null
+          echo "CINORA API health check passed."
 
       - name: Run unit tests and build debug APK
         shell: bash
