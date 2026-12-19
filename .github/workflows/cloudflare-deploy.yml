@@ -95,4 +95,45 @@ jobs:
             echo
             FAILED=1
           fi
+          # Exercise every distinct route used by the Android Retrofit interface.
+          for CHECK in \
+            "movie/550?language=ru-RU|has(\"id\")" \
+            "tv/1399?language=ru-RU|has(\"id\")" \
+            "tv/1399/season/1?language=ru-RU|(.episodes | type == \"array\")" \
+            "search/person?query=Brad%20Pitt&language=ru-RU|(.results | type == \"array\")" \
+            "person/287?language=ru-RU|has(\"id\")" \
+            "person/287/combined_credits?language=ru-RU|(.cast | type == \"array\") and (.crew | type == \"array\")" \
+            "discover/tv?language=ru-RU&page=1|(.results | type == \"array\")" \
+            "discover/movie?language=ru-RU&page=1|(.results | type == \"array\")"; do
+            ENDPOINT="${CHECK%%|*}"
+            FILTER="${CHECK#*|}"
+            STATUS="$(curl --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -o "$RUNNER_TEMP/route.json" -w '%{http_code}' "$BASE/$ENDPOINT" || true)"
+            RESPONSE="$(cat "$RUNNER_TEMP/route.json" 2>/dev/null || true)"
+            if [ "$STATUS" = "200" ] && printf '%s' "$RESPONSE" | jq -e "$FILTER" >/dev/null 2>&1; then
+              echo "OK: $ENDPOINT"
+            else
+              echo "FAILED: $ENDPOINT HTTP $STATUS"
+              printf '%s\\n' "$RESPONSE" | head -c 1500
+              echo
+              FAILED=1
+            fi
+          done
+
+          for CHECK in \
+            "/api/v1/sources|(.sources | type == \"array\")" \
+            "/api/v1/sources/free?region=DE|(.sources | type == \"array\")" \
+            "/api/v1/health|(.status == \"ok\")"; do
+            ENDPOINT="${CHECK%%|*}"
+            FILTER="${CHECK#*|}"
+            STATUS="$(curl --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -o "$RUNNER_TEMP/route.json" -w '%{http_code}' "https://cinora.mkrasnov625.workers.dev$ENDPOINT" || true)"
+            RESPONSE="$(cat "$RUNNER_TEMP/route.json" 2>/dev/null || true)"
+            if [ "$STATUS" = "200" ] && printf '%s' "$RESPONSE" | jq -e "$FILTER" >/dev/null 2>&1; then
+              echo "OK: $ENDPOINT"
+            else
+              echo "FAILED: $ENDPOINT HTTP $STATUS"
+              printf '%s\\n' "$RESPONSE" | head -c 1500
+              echo
+              FAILED=1
+            fi
+          done
           exit "$FAILED"
