@@ -99,7 +99,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m py_compile scripts/enable_legal_playback.py scripts/redesign_ui.py scripts/optimize_low_end.py scripts/fix_agp9_kotlin.py scripts/fix_tmdb_catalog.py scripts/expand_catalog_tabs.py scripts/harden_catalog_errors.py
+          python3 -m py_compile scripts/check_tmdb_routes.py scripts/enable_legal_playback.py scripts/redesign_ui.py scripts/optimize_low_end.py scripts/fix_agp9_kotlin.py scripts/fix_tmdb_catalog.py scripts/expand_catalog_tabs.py scripts/harden_catalog_errors.py
+          python3 scripts/check_tmdb_routes.py "$PROJECT"
           python3 scripts/enable_legal_playback.py "$PROJECT"
           python3 scripts/redesign_ui.py "$PROJECT"
           python3 scripts/optimize_low_end.py "$PROJECT"
