@@ -117,6 +117,42 @@ s = s.replace('import androidx.compose.foundation.layout.Column\n', 'import andr
 s = s.replace('val highlighted = active || focused\n                TextButton(', 'val highlighted = active || focused\n                val navScale by animateFloatAsState(if (focused) 1.07f else 1f, label = "navScale")\n                TextButton(', 1)
 s = s.replace('modifier = Modifier.onFocusChanged { focused = it.isFocused }\n                        .background(', 'modifier = Modifier.scale(navScale).onFocusChanged { focused = it.isFocused }\n                        .background(', 1)
 s = s.replace('val scale by animateFloatAsState(if (focused) 1.055f else 1f, label = "posterScale")', 'val scale by animateFloatAsState(if (focused) 1.075f else 1f, label = "posterScale")', 1)
+# Restore local media and user-owned HTTPS sources in the title source chooser.
+source_anchor = '''                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    platformSearch = "VK Видео" to providerItem.title
+                                    sourcePickerFor = null
+                                }) { Text("VK Видео") }
+                                Button(onClick = {
+                                    platformSearch = "RUTUBE" to providerItem.title
+                                    sourcePickerFor = null
+                                }) { Text("RUTUBE") }
+                            }'''
+source_replacement = source_anchor + '''
+                            Text("Мои источники", color = Accent, fontWeight = FontWeight.SemiBold)
+                            if (state.localMedia.isEmpty()) {
+                                Text("Локальных файлов и добавленных ссылок пока нет.", color = TextMuted, fontSize = 12.sp)
+                            } else {
+                                state.localMedia.forEach { source ->
+                                    TextButton(onClick = {
+                                        val uri = source.sourceUri
+                                        if (!uri.isNullOrBlank()) {
+                                            val progress = state.progress.firstOrNull { it.id == source.id }
+                                            playback = PlaybackRequest(providerItem, uri, progress?.positionMs ?: 0L)
+                                            sourcePickerFor = null
+                                        }
+                                    }) {
+                                        Text(source.title, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { sourcePickerFor = null; onPickLocalVideo() }) { Text("Добавить файл") }
+                                OutlinedButton(onClick = { sourcePickerFor = null; addStreamDialog = true }) { Text("Добавить HTTPS") }
+                            }'''
+if source_anchor not in s:
+    raise SystemExit("Source chooser insertion anchor missing")
+s = s.replace(source_anchor, source_replacement, 1)
 root.write_text(s)
 print('CINORA UI redesign applied')
 
