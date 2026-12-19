@@ -39,31 +39,24 @@ if "suspend fun homeCatalog()" not in s:
 repo.write_text(s, encoding="utf-8")
 
 s = vm.read_text(encoding="utf-8")
-s = s.replace("import kotlinx.coroutines.coroutineScope\n", "")
-s = s.replace("import kotlinx.coroutines.async\n", "")
-old = '''                val (trendingResult, moviesResult, seriesResult) = coroutineScope {
-                    val trendingTask = async(Dispatchers.IO) { runCatching { repository.trending() } }
-                    val moviesTask = async(Dispatchers.IO) { runCatching { repository.popularMovies() } }
-                    val seriesTask = async(Dispatchers.IO) { runCatching { repository.popularSeries() } }
-                    Triple(trendingTask.await(), moviesTask.await(), seriesTask.await())
-                }
-                val trending = trendingResult.getOrDefault(emptyList())
-                val movies = moviesResult.getOrDefault(emptyList())
-                val series = seriesResult.getOrDefault(emptyList())
-                val errors = listOf(trendingResult, moviesResult, seriesResult)
-                    .mapNotNull { it.exceptionOrNull()?.localizedMessage }
-                val allSectionsFailed = trending.isEmpty() && movies.isEmpty() && series.isEmpty()
-                _state.update {
-                    it.copy(
-                        loading = false,
-                        trending = trending,
-                        movies = movies,
-                        series = series,
-                        error = if (allSectionsFailed) errors.firstOrNull() ?: "Не удалось загрузить каталог" else null
-                    )
-                }
-'''
-new = '''                val (trending, movies, series) = withContext(Dispatchers.IO) {
+s = s.replace("import kotlinx.coroutines.coroutineScope\\n", "")
+s = s.replace("import kotlinx.coroutines.async\\n", "")
+if "import kotlinx.coroutines.Dispatchers\\n" not in s:
+    s = s.replace("import kotlinx.coroutines.Job\\n", "import kotlinx.coroutines.Job\\nimport kotlinx.coroutines.Dispatchers\\n", 1)
+if "import kotlinx.coroutines.withContext\\n" not in s:
+    s = s.replace("import kotlinx.coroutines.launch\\n", "import kotlinx.coroutines.launch\\nimport kotlinx.coroutines.withContext\\n", 1)
+
+function_start = s.find("    fun refreshHome() {")
+if function_start < 0:
+    raise SystemExit("refreshHome function not found")
+try_start = s.find("            try {", function_start)
+catch_start = s.find("            } catch (e: kotlinx.coroutines.CancellationException)", try_start)
+if try_start < 0 or catch_start < 0:
+    if "repository.homeCatalog()" not in s:
+        raise SystemExit("Could not locate refreshHome try/catch block")
+else:
+    replacement = """            try {
+                val (trending, movies, series) = withContext(Dispatchers.IO) {
                     repository.homeCatalog()
                 }
                 _state.update {
@@ -76,12 +69,7 @@ new = '''                val (trending, movies, series) = withContext(Dispatcher
                             "Сервер не вернул данные каталога" else null
                     )
                 }
-'''
-if old in s:
-    s = s.replace(old, new, 1)
-elif "repository.homeCatalog()" not in s:
-    raise SystemExit("AppViewModel home refresh block did not match; no partial rewrite allowed")
-if "import kotlinx.coroutines.withContext\n" not in s:
-    s = s.replace("import kotlinx.coroutines.launch\n", "import kotlinx.coroutines.launch\nimport kotlinx.coroutines.withContext\n", 1)
+"""
+    s = s[:try_start] + replacement + s[catch_start:]
 vm.write_text(s, encoding="utf-8")
 print("Home catalog now uses one /api/v1/catalog/home request.")
