@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Route the Android home screen through the consolidated Worker endpoint."""
+"""Use the legacy, verified home route and fall back to individual catalog calls."""
 from pathlib import Path
 import sys
 
@@ -13,7 +13,7 @@ if "suspend fun homeCatalog()" not in s:
     marker = "interface TmdbApi {\n"
     if marker not in s:
         raise SystemExit("TmdbApi interface marker not found")
-    s = s.replace(marker, marker + '    @GET("catalog/home")\n    suspend fun homeCatalog(): HomeCatalogResponse\n\n', 1)
+    s = s.replace(marker, marker + '@GET("../catalog/home")\n    suspend fun homeCatalog(): HomeCatalogResponse\n\n', 1)
     s += "\n" + """data class HomeCatalogResponse(
     val trending: TmdbListResponse,
     val movies: TmdbListResponse,
@@ -26,15 +26,42 @@ s = repo.read_text(encoding="utf-8")
 if "suspend fun homeCatalog()" not in s:
     marker = "    suspend fun trending(): List<CatalogItem> {\n"
     method = """    suspend fun homeCatalog(): Triple<List<CatalogItem>, List<CatalogItem>, List<CatalogItem>> {
-        val response = api.homeCatalog()
-        val trending = response.trending.results.mapNotNull { dto ->
-            val type = dto.mediaType ?: return@mapNotNull null
-            if (type != "movie" && type != "tv") return@mapNotNull null
-            dto.toCatalogItem(type)
+        try {
+            val response = api.homeCatalog()
+            val trending = response.trending.results.mapNotNull { dto ->
+                val type = dto.mediaType ?: return@mapNotNull null
+                if (type != "movie" && type != "tv") return@mapNotNull null
+                dto.toCatalogItem(type)
+            }
+            val movies = response.movies.results.map { it.toCatalogItem("movie") }
+            val series = response.series.results.map { it.toCatalogItem("tv") }
+            return Triple(trending, movies, series)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (homeError: Exception) {
+            // The consolidated endpoint is an optimization, not a single point of failure.
+            // Fall back to the individual routes already used by the catalog screens.
+            val (trendingResult, moviesResult, seriesResult) = kotlinx.coroutines.coroutineScope {
+                suspend fun <T> capture(block: suspend () -> T): Result<T> = try {
+                    Result.success(block())
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+                val trendingTask = kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) { capture { trending() } }
+                val moviesTask = kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) { capture { popularMovies() } }
+                val seriesTask = kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) { capture { popularSeries() } }
+                Triple(trendingTask.await(), moviesTask.await(), seriesTask.await())
+            }
+            val trending = trendingResult.getOrDefault(emptyList())
+            val movies = moviesResult.getOrDefault(emptyList())
+            val series = seriesResult.getOrDefault(emptyList())
+            if (trending.isEmpty() && movies.isEmpty() && series.isEmpty()) {
+                throw homeError
+            }
+            return Triple(trending, movies, series)
         }
-        val movies = response.movies.results.map { it.toCatalogItem("movie") }
-        val series = response.series.results.map { it.toCatalogItem("tv") }
-        return Triple(trending, movies, series)
     }
 
 """
@@ -80,4 +107,4 @@ replacement = """    fun refreshHome() {
 """
 s = s[:start] + replacement + s[end:]
 vm.write_text(s, encoding="utf-8")
-print("Home catalog patch applied with a bounded refreshHome replacement.")
+print("Home catalog uses the verified legacy route and falls back to independent catalog endpoints.")
