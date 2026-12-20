@@ -107,3 +107,5 @@ for token in ("onSearchVk =", "onSearchRutube =", "onVideoSelected ="):
     if token not in ui:
         raise SystemExit("Integration check failed: " + token)
 print("VK Video/RUTUBE search and official-player handoff installed.")
+
+# Build trigger: keep this integration in the Android CI path.
