@@ -83,20 +83,26 @@ def request_json(url):
         try:
             request = Request(url, headers={
                 "accept": "application/json",
-                "user-agent": "CINORA-Android-Route-SmokeTest/1.0"
+                "user-agent": "okhttp/4.12.0"
             })
             with urlopen(request, timeout=25) as response:
                 status = response.status
+                worker_marker = response.headers.get("x-cinora-worker")
+                response_headers = dict(response.headers.items())
                 payload = response.read()
             if status != 200:
                 raise RuntimeError(f"HTTP {status}")
+            if not worker_marker:
+                selected = {k: v for k, v in response_headers.items() if k.lower() in {"server", "cf-ray", "cf-cache-status", "content-type", "location"}}
+                raise RuntimeError("response did not come from CINORA Worker; headers=" + json.dumps(selected, ensure_ascii=False))
             data = json.loads(payload.decode("utf-8"))
             if not isinstance(data, dict):
                 raise RuntimeError("response is not a JSON object")
             return data
         except HTTPError as exc:
             body = exc.read(1500).decode("utf-8", errors="replace")
-            last_error = f"HTTP {exc.code}: {body}"
+            selected = {k: v for k, v in exc.headers.items() if k.lower() in {"server", "cf-ray", "cf-cache-status", "content-type", "location", "date", "x-cinora-worker"}}
+            last_error = f"HTTP {exc.code}: headers={json.dumps(selected, ensure_ascii=False)} body={body}"
             if exc.code < 500 and exc.code != 429:
                 break
         except (URLError, TimeoutError, json.JSONDecodeError, RuntimeError) as exc:
