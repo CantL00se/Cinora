@@ -11,6 +11,8 @@ from urllib.error import HTTPError, URLError
 import json
 import re
 import sys
+import subprocess
+import tempfile
 import time
 
 project = Path(sys.argv[1])
@@ -80,35 +82,56 @@ if extra:
 def request_json(url):
     last_error = None
     for attempt in range(3):
-        try:
-            request = Request(url, headers={
-                "accept": "application/json",
-                "user-agent": "okhttp/4.12.0"
-            })
-            with urlopen(request, timeout=25) as response:
-                status = response.status
-                worker_marker = response.headers.get("x-cinora-worker")
-                response_headers = dict(response.headers.items())
-                payload = response.read()
-            if status != 200:
-                raise RuntimeError(f"HTTP {status}")
-            if not worker_marker:
-                selected = {k: v for k, v in response_headers.items() if k.lower() in {"server", "cf-ray", "cf-cache-status", "content-type", "location"}}
-                raise RuntimeError("response did not come from CINORA Worker; headers=" + json.dumps(selected, ensure_ascii=False))
-            data = json.loads(payload.decode("utf-8"))
-            if not isinstance(data, dict):
-                raise RuntimeError("response is not a JSON object")
-            return data
-        except HTTPError as exc:
-            body = exc.read(1500).decode("utf-8", errors="replace")
-            selected = {k: v for k, v in exc.headers.items() if k.lower() in {"server", "cf-ray", "cf-cache-status", "content-type", "location", "date", "x-cinora-worker"}}
-            last_error = f"HTTP {exc.code}: headers={json.dumps(selected, ensure_ascii=False)} body={body}"
-            if exc.code < 500 and exc.code != 429:
-                break
-        except (URLError, TimeoutError, json.JSONDecodeError, RuntimeError) as exc:
-            last_error = str(exc)
+        with tempfile.TemporaryDirectory(prefix="cinora-api-smoke-") as temp_dir:
+            header_file = Path(temp_dir) / "headers.txt"
+            body_file = Path(temp_dir) / "body.json"
+            command = [
+                "curl", "--silent", "--show-error",
+                "--connect-timeout", "10", "--max-time", "25",
+                "--user-agent", "okhttp/4.12.0",
+                "-H", "accept: application/json",
+                "--dump-header", str(header_file),
+                "--output", str(body_file),
+                "--write-out", "%{http_code}",
+                url,
+            ]
+            result = subprocess.run(command, capture_output=True, text=True)
+            status = result.stdout.strip()
+            raw_headers = header_file.read_text(encoding="utf-8", errors="replace") if header_file.exists() else ""
+            raw_body = body_file.read_text(encoding="utf-8", errors="replace") if body_file.exists() else ""
+            headers = {}
+            for line in raw_headers.splitlines():
+                if ":" in line:
+                    key, value = line.split(":", 1)
+                    headers[key.strip().lower()] = value.strip()
+            marker = headers.get("x-cinora-worker")
+            selected_headers = {
+                key: value for key, value in headers.items()
+                if key in {"server", "cf-ray", "cf-cache-status", "content-type", "location", "date", "x-cinora-worker"}
+            }
+            if result.returncode != 0:
+                last_error = f"curl exit {result.returncode}: {result.stderr.strip()} headers={json.dumps(selected_headers, ensure_ascii=False)}"
+            elif status == "200":
+                if not marker:
+                    last_error = "HTTP 200 without x-cinora-worker marker; headers=" + json.dumps(selected_headers, ensure_ascii=False)
+                else:
+                    try:
+                        data = json.loads(raw_body)
+                    except json.JSONDecodeError as exc:
+                        last_error = f"invalid JSON: {exc}; body={raw_body[:500]}"
+                    else:
+                        if not isinstance(data, dict):
+                            last_error = "response is not a JSON object"
+                        else:
+                            return data
+            else:
+                last_error = f"HTTP {status}: headers={json.dumps(selected_headers, ensure_ascii=False)} body={raw_body[:1500]}"
+                # Retry only blank 404s generated before the Worker executes.
+                # A 404 carrying x-cinora-worker is a real route error and is not hidden.
+                if not (status == "404" and not marker) and not status.startswith("5") and status != "429":
+                    break
         if attempt < 2:
-            time.sleep(2 * (attempt + 1))
+            time.sleep(1.0 * (attempt + 1))
     raise RuntimeError(last_error or "request failed")
 
 print(f"Testing {len(unique_routes)} unique Retrofit routes against {base_url}")
