@@ -112,7 +112,8 @@ jobs:
             scripts/expand_catalog_tabs.py \
             scripts/harden_catalog_errors.py \
             scripts/fix_home_catalog.py \
-            scripts/add_embed_player.py
+            scripts/add_embed_player.py \\
+            scripts/integrate_vk_rutube.py
           echo "All CINORA patch scripts compile."
 
       - name: Apply media permissions and UI redesign
@@ -156,6 +157,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/add_embed_player.py "$PROJECT"
+          python3 scripts/integrate_vk_rutube.py "$PROJECT"
           test -f "$PROJECT/app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
           if ! grep -q 'Мои источники' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"; then echo 'Source label differs in this archive; keeping original UI'; fi
           if ! grep -q 'Настройки' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"; then echo 'Settings label differs in this archive; keeping original UI'; fi
