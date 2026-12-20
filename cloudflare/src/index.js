@@ -424,14 +424,12 @@ async function handleApi(request, env) {
     // prefix separate so nested paths cannot accidentally bypass validation.
     let tmdbPath;
     try {
-      // Decode each path segment independently. A malformed escape must never
-      // turn a valid sibling route into a generic 404.
+      // Canonicalize repeated/trailing slashes and decode each path segment.
       const rawSuffix = path.slice("/api/v1/tmdb".length);
-      tmdbPath = rawSuffix.split("/").map((part, index) =>
-        index === 0 ? "" : decodeURIComponent(part)
-      ).join("/").replace(/\/+$/, "");
+      const segments = rawSuffix.split("/").filter(Boolean).map(part => decodeURIComponent(part));
+      tmdbPath = "/" + segments.join("/");
     } catch {
-      return json({ detail: "Invalid TMDB path" }, 400);
+      return json({ detail: "Invalid TMDB path", received_path: path, worker_version: "cinora-route-fix-2026-12-20" }, 400);
     }
 
     // Explicit route contract shared with the Android Retrofit interface.
@@ -459,7 +457,7 @@ async function handleApi(request, env) {
     const allowed = exactRoutes.has(tmdbPath) ||
       parameterizedRoutes.some(pattern => pattern.test(tmdbPath));
     if (!allowed) {
-      return json({ detail: "TMDB endpoint is not allowed", path: tmdbPath }, 404);
+      return json({ detail: "TMDB endpoint is not allowed", path: tmdbPath, received_path: path, worker_version: "cinora-route-fix-2026-12-20" }, 404);
     }
     const params = Object.fromEntries(url.searchParams.entries());
     const credential = env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY;
