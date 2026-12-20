@@ -95,6 +95,25 @@ target = project / "app/src/main/java/ru/lumen/tv/ui/PlatformVideoDialog.kt"
 target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(template, target)
 
+player_path = project / "app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
+player = player_path.read_text(encoding="utf-8")
+if "import android.content.Intent" not in player:
+    player = player.replace("package ru.lumen.tv.player\\n", "package ru.lumen.tv.player\\n\\nimport android.content.Intent\\nimport android.net.Uri\\n", 1)
+player = player.replace(
+    "OfficialEmbedPlayer(item.title, embedUrl, onExit)",
+    "OfficialEmbedPlayer(item.title, embedUrl, sourceUri, onExit)", 1)
+player = player.replace(
+    "private fun OfficialEmbedPlayer(title: String, embedUrl: String, onExit: () -> Unit)",
+    "private fun OfficialEmbedPlayer(title: String, embedUrl: String, originalUrl: String, onExit: () -> Unit)", 1)
+fallback_anchor = '            TextButton(onClick = onExit) { Text("Закрыть") }'
+if "Открыть на платформе" not in player:
+    if fallback_anchor not in player:
+        raise SystemExit("Official player fallback button anchor was not found")
+    player = player.replace(fallback_anchor,
+        '            TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(originalUrl))) } }) { Text("Открыть на платформе") }\\n' +
+        fallback_anchor, 1)
+player_path.write_text(player, encoding="utf-8")
+
 gradle_path = project / "app/build.gradle.kts"
 gradle = gradle_path.read_text(encoding="utf-8")
 gradle, c = re.subn(r"versionCode\s*=\s*\d+", "versionCode = 10", gradle, count=1)
