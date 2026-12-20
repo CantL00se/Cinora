@@ -49,9 +49,9 @@ if "suspend fun homeCatalog()" not in s:
                 } catch (e: Exception) {
                     Result.failure(e)
                 }
-                val trendingTask = kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) { capture { trending() } }
-                val moviesTask = kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) { capture { popularMovies() } }
-                val seriesTask = kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) { capture { popularSeries() } }
+                val trendingTask = this.async(kotlinx.coroutines.Dispatchers.IO) { capture { trending() } }
+                val moviesTask = this.async(kotlinx.coroutines.Dispatchers.IO) { capture { popularMovies() } }
+                val seriesTask = this.async(kotlinx.coroutines.Dispatchers.IO) { capture { popularSeries() } }
                 Triple(trendingTask.await(), moviesTask.await(), seriesTask.await())
             }
             val trending = trendingResult.getOrDefault(emptyList())
