@@ -42,11 +42,17 @@ def is_id(expected):
     return lambda data: data.get("id") == expected
 
 def is_home(data):
-    return all(
-        isinstance(data.get(key), dict) and
-        isinstance(data[key].get("results"), list) and
-        len(data[key]["results"]) > 0
-        for key in ("trending", "movies", "series")
+    # Trending may legitimately be empty for a locale/day; the main movie
+    # and series rails must contain actual cards before we call home healthy.
+    return (
+        isinstance(data.get("trending"), dict) and
+        isinstance(data["trending"].get("results"), list) and
+        isinstance(data.get("movies"), dict) and
+        isinstance(data["movies"].get("results"), list) and
+        len(data["movies"]["results"]) > 0 and
+        isinstance(data.get("series"), dict) and
+        isinstance(data["series"].get("results"), list) and
+        len(data["series"]["results"]) > 0
     )
 
 def is_season(data):
