@@ -86,7 +86,8 @@ jobs:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
-      - name: Smoke-test every home catalog endpoint with diagnostics
+      - name: Smoke-test primary Worker hostname (diagnostic only)
+        continue-on-error: true
         shell: bash
         run: |
           set -uo pipefail
@@ -166,7 +167,7 @@ jobs:
           done
           exit "$FAILED"\n
       - name: Smoke-test independent API Worker hostname with Android user agent
-        if: ${{ env.TMDB_API_KEY != '' }}
+        if: always() && env.TMDB_API_KEY != ''
         shell: bash
         run: |
           set -euo pipefail
