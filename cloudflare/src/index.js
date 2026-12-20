@@ -403,7 +403,7 @@ async function handleApi(request, env) {
     return user ? json(user) : json({ detail: "Требуется вход или срок сессии истёк" }, 401);
   }
 
-  if (path === "/api/v1/catalog/home") {
+  if (path === "/api/v1/catalog/home" || path === "/api/v1/tmdb/catalog/home") {
     if (request.method !== "GET") return json({ detail: "Method not allowed", expected: "GET", worker: "cinora-home-route-2026-12-20" }, 405);
     const credential = env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY;
     if (!credential) return json({ detail: "TMDB credential is missing in this Worker deployment" }, 503);
