@@ -23,6 +23,13 @@ if "suspend fun homeCatalog()" not in s:
 api.write_text(s, encoding="utf-8")
 
 s = repo.read_text(encoding="utf-8")
+for coroutine_import in (
+    "import kotlinx.coroutines.Dispatchers",
+    "import kotlinx.coroutines.async",
+    "import kotlinx.coroutines.coroutineScope",
+):
+    if coroutine_import not in s:
+        s = s.replace("import android.content.Context\\n", "import android.content.Context\\n" + coroutine_import + "\\n", 1)
 if "suspend fun homeCatalog()" not in s:
     marker = "    suspend fun trending(): List<CatalogItem> {\n"
     method = """    suspend fun homeCatalog(): Triple<List<CatalogItem>, List<CatalogItem>, List<CatalogItem>> {
@@ -41,7 +48,7 @@ if "suspend fun homeCatalog()" not in s:
         } catch (homeError: Exception) {
             // The consolidated endpoint is an optimization, not a single point of failure.
             // Fall back to the individual routes already used by the catalog screens.
-            val (trendingResult, moviesResult, seriesResult) = kotlinx.coroutines.coroutineScope {
+            val (trendingResult, moviesResult, seriesResult) = coroutineScope {
                 suspend fun <T> capture(block: suspend () -> T): Result<T> = try {
                     Result.success(block())
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -49,9 +56,9 @@ if "suspend fun homeCatalog()" not in s:
                 } catch (e: Exception) {
                     Result.failure(e)
                 }
-                val trendingTask = this.async(kotlinx.coroutines.Dispatchers.IO) { capture { trending() } }
-                val moviesTask = this.async(kotlinx.coroutines.Dispatchers.IO) { capture { popularMovies() } }
-                val seriesTask = this.async(kotlinx.coroutines.Dispatchers.IO) { capture { popularSeries() } }
+                val trendingTask = async(Dispatchers.IO) { capture { trending() } }
+                val moviesTask = async(Dispatchers.IO) { capture { popularMovies() } }
+                val seriesTask = async(Dispatchers.IO) { capture { popularSeries() } }
                 Triple(trendingTask.await(), moviesTask.await(), seriesTask.await())
             }
             val trending = trendingResult.getOrDefault(emptyList())
