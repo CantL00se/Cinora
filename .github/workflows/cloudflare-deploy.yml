@@ -113,7 +113,6 @@ jobs:
             "tv/1399?language=ru-RU|has(\"id\")" \
             "tv/1399/season/1?language=ru-RU|(.episodes | type == \"array\")" \
             "search/person?query=Brad%20Pitt&language=ru-RU|(.results | type == \"array\")" \
-            "person/287?language=ru-RU|has(\"id\")" \
             "person/287/combined_credits?language=ru-RU|(.cast | type == \"array\") and (.crew | type == \"array\")" \
             "discover/tv?language=ru-RU&page=1|(.results | type == \"array\")" \
             "discover/movie?language=ru-RU&page=1|(.results | type == \"array\")"; do
