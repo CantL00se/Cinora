@@ -27,7 +27,7 @@ base_match = re.search(r'\.baseUrl\("([^"]+)"\)', repo_text)
 if not base_match:
     raise SystemExit("Retrofit baseUrl was not found")
 base_url = base_match.group(1)
-if base_url != "https://cinora.mkrasnov625.workers.dev/api/v1/tmdb/":
+if base_url != "https://cinora-api.mkrasnov625.workers.dev/api/v1/tmdb/":
     raise SystemExit(f"Unexpected Retrofit base URL: {base_url}")
 
 routes = re.findall(r'@GET\("([^"]+)"\)', api_text)
@@ -145,7 +145,7 @@ for route in unique_routes:
     if query:
         url += ("&" if "?" in url else "?") + urlencode(query)
     parsed = urlsplit(url)
-    if parsed.scheme != "https" or parsed.netloc != "cinora.mkrasnov625.workers.dev":
+    if parsed.scheme != "https" or parsed.netloc != "cinora-api.mkrasnov625.workers.dev":
         raise SystemExit(f"Route escaped the expected HTTPS Worker origin: {route} -> {url}")
     try:
         data = request_json(url)
@@ -162,7 +162,7 @@ for path in (
     "/api/v1/catalog/home",
     "/api/v1/tmdb/catalog/home",
 ):
-    url = "https://cinora.mkrasnov625.workers.dev" + path + "?language=ru-RU"
+    url = "https://cinora-api.mkrasnov625.workers.dev" + path + "?language=ru-RU"
     try:
         data = request_json(url)
         if not is_home(data):
