@@ -29,7 +29,14 @@ for coroutine_import in (
     "import kotlinx.coroutines.coroutineScope",
 ):
     if coroutine_import not in s:
-        s = s.replace("import android.content.Context\\n", "import android.content.Context\\n" + coroutine_import + "\\n", 1)
+        marker = "import android.content.Context"
+        marker_pos = s.find(marker)
+        if marker_pos < 0:
+            raise SystemExit("AppRepository Context import not found")
+        line_end = s.find("\n", marker_pos)
+        if line_end < 0:
+            raise SystemExit("AppRepository import line is malformed")
+        s = s[:line_end + 1] + coroutine_import + "\n" + s[line_end + 1:]
 if "suspend fun homeCatalog()" not in s:
     marker = "    suspend fun trending(): List<CatalogItem> {\n"
     method = """    suspend fun homeCatalog(): Triple<List<CatalogItem>, List<CatalogItem>, List<CatalogItem>> {
