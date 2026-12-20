@@ -58,7 +58,7 @@ replacement = """    private val api: TmdbApi by lazy {
             .callTimeout(30, TimeUnit.SECONDS)
             .build()
         Retrofit.Builder()
-            .baseUrl("https://cinora.mkrasnov625.workers.dev/api/v1/tmdb/")
+            .baseUrl("https://cinora-api.mkrasnov625.workers.dev/api/v1/tmdb/")
             .client(client)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
