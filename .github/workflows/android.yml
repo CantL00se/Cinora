@@ -96,22 +96,65 @@ jobs:
           echo "Android project root: $PROJECT"
           echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
 
-      - name: Apply maintained legal playback and UI improvements
+      - name: Validate patch scripts
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m py_compile scripts/check_tmdb_routes.py scripts/smoke_test_client_api.py scripts/use_popular_catalog_defaults.py scripts/enable_legal_playback.py scripts/redesign_ui.py scripts/optimize_low_end.py scripts/fix_agp9_kotlin.py scripts/fix_tmdb_catalog.py scripts/expand_catalog_tabs.py scripts/harden_catalog_errors.py scripts/fix_home_catalog.py scripts/add_embed_player.py
+          python3 -m py_compile \
+            scripts/check_tmdb_routes.py \
+            scripts/smoke_test_client_api.py \
+            scripts/use_popular_catalog_defaults.py \
+            scripts/enable_legal_playback.py \
+            scripts/redesign_ui.py \
+            scripts/optimize_low_end.py \
+            scripts/fix_agp9_kotlin.py \
+            scripts/fix_tmdb_catalog.py \
+            scripts/expand_catalog_tabs.py \
+            scripts/harden_catalog_errors.py \
+            scripts/fix_home_catalog.py \
+            scripts/add_embed_player.py
+          echo "All CINORA patch scripts compile."
+
+      - name: Apply media permissions and UI redesign
+        shell: bash
+        run: |
+          set -euo pipefail
           python3 scripts/enable_legal_playback.py "$PROJECT"
           python3 scripts/redesign_ui.py "$PROJECT"
           python3 scripts/optimize_low_end.py "$PROJECT"
           python3 scripts/fix_agp9_kotlin.py "$PROJECT"
+
+      - name: Configure Android TMDB client
+        shell: bash
+        run: |
+          set -euo pipefail
           python3 scripts/fix_tmdb_catalog.py "$PROJECT"
+
+      - name: Expand catalog pages and improve errors
+        shell: bash
+        run: |
+          set -euo pipefail
           python3 scripts/expand_catalog_tabs.py "$PROJECT"
           python3 scripts/harden_catalog_errors.py "$PROJECT"
           python3 scripts/fix_home_catalog.py "$PROJECT"
           python3 scripts/use_popular_catalog_defaults.py "$PROJECT"
+
+      - name: Verify static Retrofit-to-Worker route contract
+        shell: bash
+        run: |
+          set -euo pipefail
           python3 scripts/check_tmdb_routes.py "$PROJECT"
+
+      - name: Live-test every Android API route against Cloudflare
+        shell: bash
+        run: |
+          set -euo pipefail
           python3 scripts/smoke_test_client_api.py "$PROJECT"
+
+      - name: Add official VK Video and RUTUBE embed player
+        shell: bash
+        run: |
+          set -euo pipefail
           python3 scripts/add_embed_player.py "$PROJECT"
           test -f "$PROJECT/app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
           if ! grep -q 'Мои источники' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"; then echo 'Source label differs in this archive; keeping original UI'; fi
