@@ -110,7 +110,7 @@ async function handleApi(request, env) {
   let path;
   try {
     // Normalize percent-encoded segments and trailing slashes before routing.
-    path = decodeURIComponent(url.pathname).replace(/\\/+$/, "") || "/";
+    path = decodeURIComponent(url.pathname).replace(/\/+$/, "") || "/";
   } catch {
     return json({ detail: "Invalid request path" }, 400);
   }
