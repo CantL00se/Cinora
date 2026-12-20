@@ -141,7 +141,10 @@ shutil.copyfile(template, target)
 player_path = project / "app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
 player = player_path.read_text(encoding="utf-8")
 if "import android.content.Intent" not in player:
-    player = player.replace("package ru.lumen.tv.player\\n", "package ru.lumen.tv.player\\n\\nimport android.content.Intent\\nimport android.net.Uri\\n", 1)
+    player = player.replace(
+        "package ru.lumen.tv.player",
+        "package ru.lumen.tv.player" + chr(10) + chr(10) +
+        "import android.content.Intent" + chr(10) + "import android.net.Uri", 1)
 player = player.replace(
     "OfficialEmbedPlayer(item.title, embedUrl, onExit)",
     "OfficialEmbedPlayer(item.title, embedUrl, sourceUri, onExit)", 1)
@@ -153,7 +156,7 @@ if "Открыть на платформе" not in player:
     if fallback_anchor not in player:
         raise SystemExit("Official player fallback button anchor was not found")
     player = player.replace(fallback_anchor,
-        '            TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(originalUrl))) } }) { Text("Открыть на платформе") }\\n' +
+        '            TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(originalUrl))) } }) { Text("Открыть на платформе") }' + chr(10) +
         fallback_anchor, 1)
 player_path.write_text(player, encoding="utf-8")
 
