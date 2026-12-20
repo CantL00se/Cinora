@@ -2,7 +2,8 @@ import { SOURCE_REGISTRY, FREE_SOURCES, isAllowedArchiveLicense } from "./source
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
-  "cache-control": "no-store"
+  "cache-control": "no-store",
+  "x-cinora-worker": "cinora-api-2026-12-20"
 };
 
 function json(data, status = 200) {
