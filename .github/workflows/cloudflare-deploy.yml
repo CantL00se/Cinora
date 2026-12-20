@@ -72,6 +72,20 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 3b389c56ab5662bdb35dca85754daaba
 
+      - name: Deploy independent CINORA API Worker hostname
+        if: ${{ env.TMDB_API_KEY != '' }}
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: 3b389c56ab5662bdb35dca85754daaba
+          workingDirectory: cloudflare
+          secrets: |
+            TMDB_API_KEY
+          command: deploy --config wrangler-api.jsonc
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
       - name: Smoke-test every home catalog endpoint with diagnostics
         shell: bash
         run: |
@@ -150,4 +164,31 @@ jobs:
               FAILED=1
             fi
           done
-          exit "$FAILED"
+          exit "$FAILED"\n
+      - name: Smoke-test independent API Worker hostname with Android user agent
+        if: ${{ env.TMDB_API_KEY != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ORIGIN="https://cinora-api.mkrasnov625.workers.dev"
+          for CHECK in \
+            "/api/v1/health|(.status == \"ok\")" \
+            "/api/v1/catalog/home?language=ru-RU|(.trending.results | type == \"array\") and (.movies.results | type == \"array\") and (.series.results | type == \"array\")" \
+            "/api/v1/tmdb/catalog/home?language=ru-RU|(.trending.results | type == \"array\") and (.movies.results | type == \"array\") and (.series.results | type == \"array\")" \
+            "/api/v1/tmdb/movie/popular?language=ru-RU&page=1|(.results | type == \"array\") and (.results | length > 0)" \
+            "/api/v1/tmdb/tv/popular?language=ru-RU&page=1|(.results | type == \"array\") and (.results | length > 0)"; do
+            ENDPOINT="${CHECK%%|*}"
+            FILTER="${CHECK#*|}"
+            STATUS="$(curl --user-agent 'okhttp/4.12.0' --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -D "$RUNNER_TEMP/headers.txt" -o "$RUNNER_TEMP/route.json" -w '%{http_code}' "$ORIGIN$ENDPOINT" || true)"
+            RESPONSE="$(cat "$RUNNER_TEMP/route.json" 2>/dev/null || true)"
+            if [ "$STATUS" = "200" ] && grep -qi '^x-cinora-worker: cinora-api-2026-12-20' "$RUNNER_TEMP/headers.txt" && printf '%s' "$RESPONSE" | jq -e "$FILTER" >/dev/null 2>&1; then
+              echo "OK: $ENDPOINT"
+            else
+              echo "FAILED: $ENDPOINT HTTP $STATUS"
+              grep -iE '^(server|cf-ray|x-cinora-worker):' "$RUNNER_TEMP/headers.txt" || true
+              printf '%s\\n' "$RESPONSE" | head -c 1500
+              echo
+              exit 1
+            fi
+          done
+
