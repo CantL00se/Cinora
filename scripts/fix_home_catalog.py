@@ -13,7 +13,7 @@ if "suspend fun homeCatalog()" not in s:
     marker = "interface TmdbApi {\n"
     if marker not in s:
         raise SystemExit("TmdbApi interface marker not found")
-    s = s.replace(marker, marker + '    @GET("../catalog/home")\n    suspend fun homeCatalog(): HomeCatalogResponse\n\n', 1)
+    s = s.replace(marker, marker + '    @GET("catalog/home")\n    suspend fun homeCatalog(): HomeCatalogResponse\n\n', 1)
     s += "\n" + """data class HomeCatalogResponse(
     val trending: TmdbListResponse,
     val movies: TmdbListResponse,
