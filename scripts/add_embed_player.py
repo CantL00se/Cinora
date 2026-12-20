@@ -181,8 +181,8 @@ ui.write_text(text)
 import re
 gradle = project / "app/build.gradle.kts"
 gradle_source = gradle.read_text()
-gradle_source, code_count = re.subn(r"versionCode\\s*=\\s*5", "versionCode = 6", gradle_source, count=1)
-gradle_source, name_count = re.subn(r'versionName\\s*=\\s*"2\\.0\\.0"', 'versionName = "2.0.1"', gradle_source, count=1)
+gradle_source, code_count = re.subn(r"versionCode\s*=\s*5", "versionCode = 6", gradle_source, count=1)
+gradle_source, name_count = re.subn(r'versionName\s*=\s*"2\.0\.0"', 'versionName = "2.0.1"', gradle_source, count=1)
 if code_count != 1 or name_count != 1:
     raise SystemExit("Could not safely advance CINORA versionCode/versionName in source archive")
 gradle.write_text(gradle_source)
