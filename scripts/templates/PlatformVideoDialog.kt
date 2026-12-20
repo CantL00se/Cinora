@@ -61,7 +61,7 @@ fun PlatformVideoDialog(
                 error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp) }
                 Text("Нажми на найденный ролик — CINORA откроет официальный встроенный плеер.",
                     color = Color(0xFFB7B8C6), fontSize = 12.sp)
-                AndroidView(Modifier.fillMaxWidth().weight(1f), factory = { context ->
+                AndroidView(modifier = Modifier.fillMaxWidth().weight(1f), factory = { context ->
                     WebView(context).apply {
                         web = this
                         settings.javaScriptEnabled = true
