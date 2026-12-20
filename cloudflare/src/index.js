@@ -107,7 +107,13 @@ async function tmdb(path, params, credential) {
 
 async function handleApi(request, env) {
   const url = new URL(request.url);
-  const path = url.pathname;
+  let path;
+  try {
+    // Normalize percent-encoded segments and trailing slashes before routing.
+    path = decodeURIComponent(url.pathname).replace(/\\/+$/, "") || "/";
+  } catch {
+    return json({ detail: "Invalid request path" }, 400);
+  }
   if (request.method === "GET" && path === "/api/v1/health") {
     return json({ status: "ok", service: "cinora-api", platform: "cloudflare" });
   }
@@ -397,7 +403,8 @@ async function handleApi(request, env) {
     return user ? json(user) : json({ detail: "Требуется вход или срок сессии истёк" }, 401);
   }
 
-  if (request.method === "GET" && path === "/api/v1/catalog/home") {
+  if (path === "/api/v1/catalog/home") {
+    if (request.method !== "GET") return json({ detail: "Method not allowed", expected: "GET", worker: "cinora-home-route-2026-12-20" }, 405);
     const credential = env.TMDB_ACCESS_TOKEN || env.TMDB_API_KEY;
     if (!credential) return json({ detail: "TMDB credential is missing in this Worker deployment" }, 503);
     const params = { language: url.searchParams.get("language") || "ru-RU", page: 1 };
