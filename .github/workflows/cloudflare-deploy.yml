@@ -85,7 +85,7 @@ jobs:
             "discover/movie?language=ru-RU&page=1" \
             "discover/tv?language=ru-RU&page=1&with_genres=16&with_original_language=ja" \
             "search/multi?language=ru-RU&query=matrix"; do
-            BODY="$(curl --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -w '\nHTTP_STATUS:%{http_code}' "$BASE/$ENDPOINT" 2>&1 || true)"
+            BODY="$(curl --user-agent 'okhttp/4.12.0' --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -w '\nHTTP_STATUS:%{http_code}' "$BASE/$ENDPOINT" 2>&1 || true)"
             STATUS="${BODY##*HTTP_STATUS:}"
             RESPONSE="${BODY%$'\n'HTTP_STATUS:*}"
             if [ "$STATUS" = "200" ] && printf '%s' "$RESPONSE" | jq -e '(.results | type == "array")' >/dev/null 2>&1; then
@@ -97,7 +97,7 @@ jobs:
               FAILED=1
             fi
           done
-          PROVIDER_STATUS="$(curl --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -o "$RUNNER_TEMP/providers.json" -w '%{http_code}' "$BASE/movie/550/watch/providers?language=ru-RU" || true)"
+          PROVIDER_STATUS="$(curl --user-agent 'okhttp/4.12.0' --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -o "$RUNNER_TEMP/providers.json" -w '%{http_code}' "$BASE/movie/550/watch/providers?language=ru-RU" || true)"
           PROVIDER_RESPONSE="$(cat "$RUNNER_TEMP/providers.json" 2>/dev/null || true)"
           if [ "$PROVIDER_STATUS" = "200" ] && printf '%s' "$PROVIDER_RESPONSE" | jq -e '(.results | type == "object")' >/dev/null 2>&1; then
             echo "OK: movie/550/watch/providers"
@@ -118,7 +118,7 @@ jobs:
             "discover/movie?language=ru-RU&page=1|(.results | type == \"array\")"; do
             ENDPOINT="${CHECK%%|*}"
             FILTER="${CHECK#*|}"
-            STATUS="$(curl --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -o "$RUNNER_TEMP/route.json" -w '%{http_code}' "$BASE/$ENDPOINT" || true)"
+            STATUS="$(curl --user-agent 'okhttp/4.12.0' --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -o "$RUNNER_TEMP/route.json" -w '%{http_code}' "$BASE/$ENDPOINT" || true)"
             RESPONSE="$(cat "$RUNNER_TEMP/route.json" 2>/dev/null || true)"
             if [ "$STATUS" = "200" ] && printf '%s' "$RESPONSE" | jq -e "$FILTER" >/dev/null 2>&1; then
               echo "OK: $ENDPOINT"
@@ -139,7 +139,7 @@ jobs:
             "/api/v1/health|(.status == \"ok\")"; do
             ENDPOINT="${CHECK%%|*}"
             FILTER="${CHECK#*|}"
-            STATUS="$(curl --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -o "$RUNNER_TEMP/route.json" -w '%{http_code}' "$ORIGIN$ENDPOINT" || true)"
+            STATUS="$(curl --user-agent 'okhttp/4.12.0' --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -sS -o "$RUNNER_TEMP/route.json" -w '%{http_code}' "$ORIGIN$ENDPOINT" || true)"
             RESPONSE="$(cat "$RUNNER_TEMP/route.json" 2>/dev/null || true)"
             if [ "$STATUS" = "200" ] && printf '%s' "$RESPONSE" | jq -e "$FILTER" >/dev/null 2>&1; then
               echo "OK: $ENDPOINT"
