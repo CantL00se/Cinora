@@ -132,6 +132,7 @@ jobs:
 
           ORIGIN="https://cinora.mkrasnov625.workers.dev"
           for CHECK in \
+            "/api/v1/tmdb/catalog/home?language=ru-RU|(.trending.results | type == \"array\") and (.movies.results | type == \"array\") and (.series.results | type == \"array\")" \
             "/api/v1/catalog/home?language=ru-RU|(.trending.results | type == \"array\") and (.movies.results | type == \"array\") and (.series.results | type == \"array\")" \
             "/api/v1/sources|(.sources | type == \"array\")" \
             "/api/v1/sources/free?region=DE|(.sources | type == \"array\")" \
