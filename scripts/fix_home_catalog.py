@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Route the Android home screen through one stable Worker endpoint."""
+"""Route the Android home screen through the consolidated Worker endpoint."""
 from pathlib import Path
 import sys
 
@@ -14,13 +14,18 @@ if "suspend fun homeCatalog()" not in s:
     if marker not in s:
         raise SystemExit("TmdbApi interface marker not found")
     s = s.replace(marker, marker + '    @GET("../catalog/home")\n    suspend fun homeCatalog(): HomeCatalogResponse\n\n', 1)
-    s += "\n" + "data class HomeCatalogResponse(\n    val trending: TmdbListResponse,\n    val movies: TmdbListResponse,\n    val series: TmdbListResponse\n)\n"
+    s += "\n" + """data class HomeCatalogResponse(
+    val trending: TmdbListResponse,
+    val movies: TmdbListResponse,
+    val series: TmdbListResponse
+)
+"""
 api.write_text(s, encoding="utf-8")
 
 s = repo.read_text(encoding="utf-8")
 if "suspend fun homeCatalog()" not in s:
     marker = "    suspend fun trending(): List<CatalogItem> {\n"
-    method = '''    suspend fun homeCatalog(): Triple<List<CatalogItem>, List<CatalogItem>, List<CatalogItem>> {
+    method = """    suspend fun homeCatalog(): Triple<List<CatalogItem>, List<CatalogItem>, List<CatalogItem>> {
         val response = api.homeCatalog()
         val trending = response.trending.results.mapNotNull { dto ->
             val type = dto.mediaType ?: return@mapNotNull null
@@ -32,34 +37,26 @@ if "suspend fun homeCatalog()" not in s:
         return Triple(trending, movies, series)
     }
 
-'''
+"""
     if marker not in s:
         raise SystemExit("AppRepository home insertion point not found")
     s = s.replace(marker, method + marker, 1)
 repo.write_text(s, encoding="utf-8")
 
 s = vm.read_text(encoding="utf-8")
-s = s.replace("import kotlinx.coroutines.coroutineScope\\n", "")
-s = s.replace("import kotlinx.coroutines.async\\n", "")
-if "import kotlinx.coroutines.Dispatchers\\n" not in s:
-    s = s.replace("import kotlinx.coroutines.Job\\n", "import kotlinx.coroutines.Job\\nimport kotlinx.coroutines.Dispatchers\\n", 1)
-# Use fully-qualified coroutine symbols so this patch does not depend on
-# the source archive's import formatting or package layout.
+start_marker = "    fun refreshHome() {"
+end_marker = "    private var activeCategory: String ="
+start = s.find(start_marker)
+end = s.find(end_marker, start + len(start_marker)) if start >= 0 else -1
+if start < 0 or end < 0:
+    raise SystemExit("Could not locate complete refreshHome section")
 
-
-function_start = s.find("    fun refreshHome() {")
-if function_start < 0:
-    raise SystemExit("refreshHome function not found")
-try_start = s.find("            try {", function_start)
-catch_start = s.find("            } catch (e: kotlinx.coroutines.CancellationException)", try_start)
-if try_start < 0 or catch_start < 0:
-    if "repository.homeCatalog()" not in s:
-        raise SystemExit("Could not locate refreshHome try/catch block")
-else:
-    replacement = """            try {
-                val (trending, movies, series) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    repository.homeCatalog()
-                }
+replacement = """    fun refreshHome() {
+        homeJob?.cancel()
+        homeJob = viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            try {
+                val (trending, movies, series) = repository.homeCatalog()
                 _state.update {
                     it.copy(
                         loading = false,
@@ -70,7 +67,17 @@ else:
                             "Сервер не вернул данные каталога" else null
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(loading = false, error = e.localizedMessage ?: "Не удалось загрузить каталог")
+                }
+            }
+        }
+    }
+
 """
-    s = s[:try_start] + replacement + s[catch_start:]
+s = s[:start] + replacement + s[end:]
 vm.write_text(s, encoding="utf-8")
-print("Home catalog now uses one /api/v1/catalog/home request.")
+print("Home catalog patch applied with a bounded refreshHome replacement.")
