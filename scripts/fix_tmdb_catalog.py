@@ -21,9 +21,12 @@ replacement = """    private val api: TmdbApi by lazy {
                 val response = chain.proceed(request)
                 if (!response.isSuccessful) {
                     val status = response.code
-                    val route = request.url.encodedPath
+                    val responseBody = runCatching {
+                        response.peekBody(2048).string()
+                    }.getOrDefault("")
                     response.close()
-                    throw IOException("HTTP $status at ${request.url} :: ${response.peekBody(1024).string()}")
+                    val safeBody = responseBody.replace("\\n", " ").replace("\\r", " ").take(1500)
+                    throw IOException("HTTP $status at ${request.url} :: $safeBody")
                 }
                 response
             }
