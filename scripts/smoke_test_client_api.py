@@ -87,7 +87,7 @@ if extra:
 
 def request_json(url):
     last_error = None
-    for attempt in range(3):
+    for attempt in range(8):
         with tempfile.TemporaryDirectory(prefix="cinora-api-smoke-") as temp_dir:
             header_file = Path(temp_dir) / "headers.txt"
             body_file = Path(temp_dir) / "body.json"
@@ -132,12 +132,14 @@ def request_json(url):
                             return data
             else:
                 last_error = f"HTTP {status}: headers={json.dumps(selected_headers, ensure_ascii=False)} body={raw_body[:1500]}"
-                # Retry only blank 404s generated before the Worker executes.
-                # A 404 carrying x-cinora-worker is a real route error and is not hidden.
-                if not (status == "404" and not marker) and not status.startswith("5") and status != "429":
+                # Retry blank Cloudflare edge 404s, and the explicit startup
+                # state while the secondary Worker's TMDB secret is being set.
+                edge_404 = status == "404" and not marker
+                missing_secret = status == "503" and "TMDB credential is missing" in raw_body
+                if not edge_404 and not missing_secret and not status.startswith("5") and status != "429":
                     break
-        if attempt < 2:
-            time.sleep(1.0 * (attempt + 1))
+        if attempt < 7:
+            time.sleep(min(2.0 + attempt, 6.0))
     raise RuntimeError(last_error or "request failed")
 
 print(f"Testing {len(unique_routes)} unique Retrofit routes against {base_url}")
