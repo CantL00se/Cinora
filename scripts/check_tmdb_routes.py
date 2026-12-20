@@ -19,7 +19,7 @@ if not base_url or base_url.group(1) != expected_base:
     actual = base_url.group(1) if base_url else "not found"
     raise SystemExit(f"Unexpected TMDB Worker base URL: {actual}")
 
-unsafe = [route for route in routes if route.startswith("/") or (".." in route.split("/") and route != "../catalog/home") or "?" in route or "#" in route]
+unsafe = [route for route in routes if route.startswith("/") or ".." in route.split("/") or "?" in route or "#" in route]
 if unsafe:
     raise SystemExit("Retrofit routes must stay inside the Worker API prefix: " + ", ".join(unsafe))
 
@@ -32,13 +32,13 @@ allowed = [
     re.compile(r"(?:movie|tv|person)/\{id\}"),
     re.compile(r"tv/\{id\}/season/\{seasonNumber\}"),
     re.compile(r"person/\{id\}/combined_credits"),
-    re.compile(r"\.\./catalog/home"),
+    re.compile(r"catalog/home"),
 ]
 missing = [route for route in routes if not any(pattern.fullmatch(route) for pattern in allowed)]
 if missing:
     raise SystemExit("Worker route allowlist does not cover Retrofit endpoints: " + ", ".join(missing))
 if not routes:
     raise SystemExit("No Retrofit @GET routes were found")
-if api_text.count('@GET("../catalog/home")') > 1:
+if api_text.count('@GET("catalog/home")') > 1:
     raise SystemExit("The Android client must declare the consolidated home route only once")
 print(f"TMDB route contract passed: {len(routes)} Retrofit endpoints, safe relative paths, and the expected Worker base URL.")
