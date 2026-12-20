@@ -171,3 +171,5 @@ for token in ("onSearchVk =", "onSearchRutube =", "onVideoSelected ="):
 print("VK Video/RUTUBE search and official-player handoff installed.")
 
 # Build trigger: keep this integration in the Android CI path.
+
+# CI rerun after correcting the Android workflow command.
