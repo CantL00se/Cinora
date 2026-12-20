@@ -1,0 +1,109 @@
+from pathlib import Path
+import re
+import shutil
+import sys
+
+project = Path(sys.argv[1])
+ui_path = project / "app/src/main/java/ru/lumen/tv/ui/AppUi.kt"
+ui = ui_path.read_text(encoding="utf-8")
+
+if "var platformSearch by remember" not in ui:
+    anchor = "    var addStreamDialog by remember { mutableStateOf(false) }\n"
+    if anchor not in ui:
+        raise SystemExit("Missing platform search state anchor")
+    ui = ui.replace(anchor, anchor +
+        "    var platformSearch by remember { mutableStateOf<Pair<String, String>?>(null) }\n" +
+        "    var platformSearchFor by remember { mutableStateOf<CatalogItem?>(null) }\n", 1)
+
+ui = ui.replace(
+    "enabled = playback != null || resumePrompt != null || sourcePickerFor != null ||",
+    "enabled = platformSearch != null || playback != null || resumePrompt != null || sourcePickerFor != null ||", 1)
+ui = ui.replace(
+    "        when {\n            playback != null -> playback = null",
+    "        when {\n            platformSearch != null -> { platformSearch = null; platformSearchFor = null }\n            playback != null -> playback = null", 1)
+
+if "val activePlatformSearch = platformSearch" not in ui:
+    marker = "            val sourceItem = sourcePickerFor\n"
+    block = """            val activePlatformSearch = platformSearch
+            if (activePlatformSearch != null) {
+                PlatformVideoDialog(
+                    provider = activePlatformSearch.first,
+                    query = activePlatformSearch.second,
+                    onDismiss = { platformSearch = null; platformSearchFor = null },
+                    onVideoSelected = { videoUrl ->
+                        platformSearchFor?.let { playback = PlaybackRequest(it, videoUrl, 0L) }
+                        platformSearch = null
+                        platformSearchFor = null
+                    }
+                )
+            }
+
+"""
+    if marker not in ui:
+        raise SystemExit("Missing source picker state anchor")
+    ui = ui.replace(marker, block + marker, 1)
+
+if "onSearchVk =" not in ui:
+    anchor = "                    onAddUrl = { addStreamDialog = true },\n"
+    callbacks = """                    onSearchVk = {
+                        platformSearchFor = sourceItem
+                        val query = buildString {
+                            append(sourceItem.title)
+                            sourceItem.year.takeIf { it.isNotBlank() }?.let { append(" ").append(it) }
+                            append(if (sourceItem.mediaType == "tv") " сериал" else " фильм")
+                        }
+                        platformSearch = "VK Видео" to query
+                        sourcePickerFor = null
+                    },
+                    onSearchRutube = {
+                        platformSearchFor = sourceItem
+                        val query = buildString {
+                            append(sourceItem.title)
+                            sourceItem.year.takeIf { it.isNotBlank() }?.let { append(" ").append(it) }
+                            append(if (sourceItem.mediaType == "tv") " сериал" else " фильм")
+                        }
+                        platformSearch = "RUTUBE" to query
+                        sourcePickerFor = null
+                    },
+"""
+    if anchor not in ui:
+        raise SystemExit("Missing source picker callback anchor")
+    ui = ui.replace(anchor, anchor + callbacks, 1)
+
+signature = "    onAddUrl: () -> Unit,\n    onSelect: (CatalogItem) -> Unit"
+if "onSearchVk: () -> Unit" not in ui:
+    if signature not in ui:
+        raise SystemExit("Missing SourcePickerDialog signature")
+    ui = ui.replace(signature,
+        "    onAddUrl: () -> Unit,\n    onSearchVk: () -> Unit,\n    onSearchRutube: () -> Unit,\n    onSelect: (CatalogItem) -> Unit", 1)
+
+button_anchor = '''                OutlinedButton(onClick = onPickLocal, modifier = Modifier.fillMaxWidth()) { Text("Добавить локальный файл") }
+                OutlinedButton(onClick = onAddUrl, modifier = Modifier.fillMaxWidth()) { Text("Добавить HTTPS-ссылку") }'''
+if "OutlinedButton(onClick = onSearchVk)" not in ui:
+    if button_anchor not in ui:
+        raise SystemExit("Missing source picker button anchor")
+    ui = ui.replace(button_anchor, '''                Text("Найти видео по названию", color = Accent, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onSearchVk) { Text("VK Видео") }
+                    OutlinedButton(onClick = onSearchRutube) { Text("RUTUBE") }
+                }
+''' + button_anchor, 1)
+
+ui_path.write_text(ui, encoding="utf-8")
+template = Path(__file__).parent / "templates/PlatformVideoDialog.kt"
+target = project / "app/src/main/java/ru/lumen/tv/ui/PlatformVideoDialog.kt"
+target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(template, target)
+
+gradle_path = project / "app/build.gradle.kts"
+gradle = gradle_path.read_text(encoding="utf-8")
+gradle, c = re.subn(r"versionCode\s*=\s*\d+", "versionCode = 10", gradle, count=1)
+gradle, n = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.0.5"', gradle, count=1)
+if c != 1 or n != 1:
+    raise SystemExit("Could not set CINORA 2.0.5 version metadata")
+gradle_path.write_text(gradle, encoding="utf-8")
+
+for token in ("onSearchVk =", "onSearchRutube =", "onVideoSelected ="):
+    if token not in ui:
+        raise SystemExit("Integration check failed: " + token)
+print("VK Video/RUTUBE search and official-player handoff installed.")
