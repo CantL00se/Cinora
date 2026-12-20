@@ -89,6 +89,49 @@ if "OutlinedButton(onClick = onSearchVk)" not in ui:
                 }
 ''' + button_anchor, 1)
 
+episode_call = """                            onLoadEpisodes = { number -> viewModel.loadEpisodes(details, number) },
+                            onBack = { selectedItem = null }"""
+episode_call_new = """                            onLoadEpisodes = { number -> viewModel.loadEpisodes(details, number) },
+                            onSearchEpisode = { provider, query ->
+                                platformSearchFor = details
+                                platformSearch = provider to query
+                            },
+                            onBack = { selectedItem = null }"""
+if "onSearchEpisode = {" not in ui:
+    if episode_call not in ui:
+        raise SystemExit("Detail-page episode callback anchor was not found")
+    ui = ui.replace(episode_call, episode_call_new, 1)
+
+episode_signature = """    onLoadEpisodes: (Int) -> Unit,
+    onBack: () -> Unit"""
+episode_signature_new = """    onLoadEpisodes: (Int) -> Unit,
+    onSearchEpisode: (String, String) -> Unit,
+    onBack: () -> Unit"""
+if "onSearchEpisode: (String, String) -> Unit" not in ui:
+    if episode_signature not in ui:
+        raise SystemExit("DetailPage signature anchor was not found")
+    ui = ui.replace(episode_signature, episode_signature_new, 1)
+
+episode_row = """                                Text(listOfNotNull(episode.runtime?.let { "$it мин" }).joinToString(), color = TextMuted, fontSize = 11.sp)
+                            }"""
+episode_row_new = """                                Text(listOfNotNull(episode.runtime?.let { "$it мин" }).joinToString(), color = TextMuted, fontSize = 11.sp)
+                                val episodeQuery = buildString {
+                                    append(item.title)
+                                    item.year.takeIf { it.isNotBlank() }?.let { append(" ").append(it) }
+                                    append(" сезон ").append(selectedSeason)
+                                    append(" серия ").append(episode.number)
+                                    append(" ").append(episode.title)
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = { onSearchEpisode("VK Видео", episodeQuery) }) { Text("VK Видео") }
+                                    TextButton(onClick = { onSearchEpisode("RUTUBE", episodeQuery) }) { Text("RUTUBE") }
+                                }
+                            }"""
+if "val episodeQuery = buildString" not in ui:
+    if episode_row not in ui:
+        raise SystemExit("Episode row anchor was not found")
+    ui = ui.replace(episode_row, episode_row_new, 1)
+
 ui_path.write_text(ui, encoding="utf-8")
 template = Path(__file__).parent / "templates/PlatformVideoDialog.kt"
 target = project / "app/src/main/java/ru/lumen/tv/ui/PlatformVideoDialog.kt"
