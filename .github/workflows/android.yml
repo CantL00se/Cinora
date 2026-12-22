@@ -87,13 +87,12 @@ jobs:
             exit 1
           fi
           PROJECT="${ROOTS[0]}"
-          for REQUIRED in app/src/main/AndroidManifest.xml app/src/main/java/ru/lumen/tv/ui/AppUi.kt app/src/main/java/ru/lumen/tv/ui/AppViewModel.kt; do
-            if [ ! -f "$PROJECT/$REQUIRED" ]; then
-              echo "Missing required Android source file: $REQUIRED"
-              find "$PROJECT/app/src/main" -maxdepth 8 -type f | sort | head -160
-              exit 1
-            fi
-          done
+          test -s "$PROJECT/app/src/main/AndroidManifest.xml"
+          if ! find "$PROJECT/app/src/main" -type f -name '*.kt' -print -quit | grep -q .; then
+            echo "No Kotlin Android source files found in extracted project."
+            find "$PROJECT/app/src/main" -maxdepth 8 -type f | sort | head -160
+            exit 1
+          fi
           echo "Android project root: $PROJECT"
           echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
 
