@@ -1,4 +1,5 @@
 name: CINORA Android Build
+# VK Video and RUTUBE integration build verification
 
 on:
   push:
