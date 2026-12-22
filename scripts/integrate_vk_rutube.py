@@ -138,6 +138,186 @@ target = project / "app/src/main/java/ru/lumen/tv/ui/PlatformVideoDialog.kt"
 target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(template, target)
 
+
+fullscreen_client_source = r"""package ru.lumen.tv.player
+
+import android.os.Build
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.widget.FrameLayout
+
+/**
+ * Handles the HTML5 video fullscreen contract for VK Video and RUTUBE WebViews.
+ * The provider's custom video surface is attached to the WebView's own window,
+ * so it covers the Compose dialog/player chrome instead of staying inside it.
+ */
+class FullscreenVideoChromeClient(
+    private val hostWindow: Window?,
+    private val onProgress: (Int) -> Unit = {}
+) : WebChromeClient() {
+    private var customView: View? = null
+    private var customViewCallback: CustomViewCallback? = null
+    private var previousSystemUiVisibility: Int = 0
+    private var hadFullscreenFlag: Boolean = false
+
+    val isFullscreen: Boolean
+        get() = customView != null
+
+    override fun onProgressChanged(view: WebView?, newProgress: Int) {
+        super.onProgressChanged(view, newProgress)
+        onProgress(newProgress)
+    }
+
+    override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+        showCustomView(view, callback)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onShowCustomView(
+        view: View,
+        requestedOrientation: Int,
+        callback: CustomViewCallback
+    ) {
+        showCustomView(view, callback)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun showCustomView(view: View, callback: CustomViewCallback) {
+        val window = hostWindow
+        if (window == null || customView != null) {
+            callback.onCustomViewHidden()
+            return
+        }
+        val decor = window.decorView as? ViewGroup
+        if (decor == null) {
+            callback.onCustomViewHidden()
+            return
+        }
+
+        previousSystemUiVisibility = decor.systemUiVisibility
+        hadFullscreenFlag = (window.attributes.flags and WindowManager.LayoutParams.FLAG_FULLSCREEN) != 0
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.setBackgroundColor(android.graphics.Color.BLACK)
+        decor.addView(
+            view,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        customView = view
+        customViewCallback = callback
+        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.let { controller ->
+                controller.systemBarsBehavior =
+                    android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsets.Type.systemBars())
+            }
+        } else {
+            decor.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            )
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onHideCustomView() {
+        val view = customView ?: return
+        (view.parent as? ViewGroup)?.removeView(view)
+        customView = null
+
+        val callback = customViewCallback
+        customViewCallback = null
+        callback?.onCustomViewHidden()
+
+        val window = hostWindow ?: return
+        val decor = window.decorView
+        if (!hadFullscreenFlag) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.show(WindowInsets.Type.systemBars())
+        }
+        decor.systemUiVisibility = previousSystemUiVisibility
+    }
+
+    fun hideFullscreen() {
+        if (customView != null) onHideCustomView()
+    }
+
+    fun dispose() {
+        hideFullscreen()
+    }
+}
+"""
+fullscreen_client_target = project / "app/src/main/java/ru/lumen/tv/player/FullscreenVideoChromeClient.kt"
+fullscreen_client_target.parent.mkdir(parents=True, exist_ok=True)
+fullscreen_client_target.write_text(fullscreen_client_source, encoding="utf-8")
+
+dialog_source = target.read_text(encoding="utf-8")
+if "FullscreenVideoChromeClient" not in dialog_source:
+    dialog_source = dialog_source.replace(
+        "import androidx.compose.ui.Modifier\n",
+        "import androidx.compose.ui.Modifier\n"
+        "import androidx.compose.ui.platform.LocalView\n"
+        "import androidx.compose.ui.window.DialogWindowProvider\n"
+        "import ru.lumen.tv.player.FullscreenVideoChromeClient\n",
+        1
+    )
+    dialog_source = dialog_source.replace(
+        "    var error by remember { mutableStateOf<String?>(null) }\n",
+        "    var error by remember { mutableStateOf<String?>(null) }\n"
+        "    var fullScreenChromeClient by remember { mutableStateOf<FullscreenVideoChromeClient?>(null) }\n",
+        1
+    )
+    dialog_source = dialog_source.replace(
+        "    BackHandler {\n        if (web?.canGoBack() == true) web?.goBack() else onDismiss()\n    }\n",
+        "    BackHandler {\n"
+        "        if (fullScreenChromeClient?.isFullscreen == true) fullScreenChromeClient?.hideFullscreen()\n"
+        "        else if (web?.canGoBack() == true) web?.goBack() else onDismiss()\n"
+        "    }\n",
+        1
+    )
+    dialog_source = dialog_source.replace(
+        "        onDispose {\n            web?.apply { stopLoading(); loadUrl(\"about:blank\"); removeAllViews(); destroy() }\n",
+        "        onDispose {\n            fullScreenChromeClient?.dispose()\n"
+        "            web?.apply { stopLoading(); loadUrl(\"about:blank\"); removeAllViews(); destroy() }\n",
+        1
+    )
+    dialog_source = dialog_source.replace(
+        "    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {\n",
+        "    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {\n"
+        "        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window\n",
+        1
+    )
+    dialog_source = dialog_source.replace(
+        "                        webChromeClient = object : WebChromeClient() {\n"
+        "                            override fun onProgressChanged(v: WebView?, value: Int) { progress = value }\n"
+        "                        }\n",
+        "                        webChromeClient = FullscreenVideoChromeClient(dialogWindow) { progress = it }\n"
+        "                            .also { fullScreenChromeClient = it }\n",
+        1
+    )
+    if "FullscreenVideoChromeClient(dialogWindow)" not in dialog_source:
+        raise SystemExit("Could not insert fullscreen handler into the VK/RUTUBE search dialog")
+    target.write_text(dialog_source, encoding="utf-8")
+
+player_path = project / "app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
+player = player_path.read_text(encoding="utf-8")
+
+
 player_path = project / "app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
 player = player_path.read_text(encoding="utf-8")
 if "import android.content.Intent" not in player:
@@ -158,12 +338,62 @@ if "Открыть на платформе" not in player:
     player = player.replace(fallback_anchor,
         '            TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(originalUrl))) } }) { Text("Открыть на платформе") }' + chr(10) +
         fallback_anchor, 1)
+
+if "FullscreenVideoChromeClient(hostWindow)" not in player:
+    context_anchor = "    val context = androidx.compose.ui.platform.LocalContext.current\n"
+    if context_anchor not in player:
+        raise SystemExit("Official player context anchor was not found")
+    host_window = (
+        "    val hostWindow = remember(context) {\n"
+        "        var candidate: android.content.Context? = context\n"
+        "        while (candidate != null && candidate !is android.app.Activity) {\n"
+        "            candidate = (candidate as? android.content.ContextWrapper)?.baseContext\n"
+        "        }\n"
+        "        (candidate as? android.app.Activity)?.window\n"
+        "    }\n"
+    )
+    player = player.replace(context_anchor, context_anchor + host_window, 1)
+
+    web_state_anchor = "    var webView by remember { mutableStateOf<android.webkit.WebView?>(null) }\n"
+    player = player.replace(
+        web_state_anchor,
+        web_state_anchor + "    var fullScreenChromeClient by remember { mutableStateOf<FullscreenVideoChromeClient?>(null) }\n",
+        1
+    )
+    player = player.replace(
+        "    BackHandler { onExit() }\n",
+        "    BackHandler {\n"
+        "        if (fullScreenChromeClient?.isFullscreen == true) fullScreenChromeClient?.hideFullscreen()\n"
+        "        else onExit()\n"
+        "    }\n",
+        1
+    )
+    player = player.replace(
+        "        onDispose {\n            webView?.apply {\n",
+        "        onDispose {\n            fullScreenChromeClient?.dispose()\n"
+        "            webView?.apply {\n",
+        1
+    )
+    player = player.replace(
+        "                    webChromeClient = android.webkit.WebChromeClient()\n",
+        "                    webChromeClient = hostWindow?.let { FullscreenVideoChromeClient(it) }\n"
+        "                        ?.also { fullScreenChromeClient = it }\n"
+        "                        ?: android.webkit.WebChromeClient()\n",
+        1
+    )
+
 player_path.write_text(player, encoding="utf-8")
+
+if not fullscreen_client_target.is_file():
+    raise SystemExit("FullscreenVideoChromeClient.kt was not generated")
+if "fullScreenChromeClient?.hideFullscreen()" not in dialog_source or "fullScreenChromeClient?.hideFullscreen()" not in player:
+    raise SystemExit("Back-button fullscreen exit handling is missing")
+
 
 gradle_path = project / "app/build.gradle.kts"
 gradle = gradle_path.read_text(encoding="utf-8")
-gradle, c = re.subn(r"versionCode\s*=\s*\d+", "versionCode = 10", gradle, count=1)
-gradle, n = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.0.5"', gradle, count=1)
+gradle, c = re.subn(r"versionCode\s*=\s*\d+", "versionCode = 11", gradle, count=1)
+gradle, n = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.0.6"', gradle, count=1)
 if c != 1 or n != 1:
     raise SystemExit("Could not set CINORA 2.0.5 version metadata")
 gradle_path.write_text(gradle, encoding="utf-8")
