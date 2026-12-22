@@ -6,17 +6,38 @@
 
 **Медиатека для Android TV: каталог, личная библиотека и воспроизведение доступных вам видео.**
 
-[![Android](https://img.shields.io/badge/Platform-Android%20TV-3DDC84?logo=android&logoColor=white)](https://developer.android.com/tv)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
-[![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![Media3](https://img.shields.io/badge/Player-Android%20Media3-00A896)](https://developer.android.com/media/media3)
-[![License](https://img.shields.io/badge/License-see%20LICENSE-lightgrey)](LICENSE)
+[![Android](https://img.shields.io/badge/ANDROID-TV-9B72FF?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/tv)
+[![Kotlin](https://img.shields.io/badge/KOTLIN-2.x-7C5CFC?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![Compose](https://img.shields.io/badge/INTERFACE-COMPOSE-A78BFA?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
+[![Media3](https://img.shields.io/badge/PLAYER-MEDIA3-6D5AE6?style=for-the-badge)](https://developer.android.com/media/media3)
+[![License](https://img.shields.io/badge/LICENSE-SEE_FILE-4B426F?style=for-the-badge)](LICENSE)
 
 [Возможности](#возможности) · [Интерфейс](#интерфейс) · [Архитектура](#архитектура) · [Сборка](#сборка) · [Релизы](#релизы) · [Ограничения](#ограничения)
 
 </div>
 
 ---
+
+## Визуальная система
+
+CINORA использует тёмную кинематографичную основу и фиолетовый как главный фирменный цвет. Палитра построена так, чтобы интерфейс оставался выразительным на телевизоре и не терял читаемость на небольшом экране.
+
+| Роль | Цвет | HEX |
+|---|---|---|
+| Основной фон | Ночной графит | `#080914` |
+| Поверхности | Глубокий индиго | `#151329` |
+| Главный акцент | Электрический фиолетовый | `#9B72FF` |
+| Светлый акцент | Лавандовый | `#C5A8FF` |
+| Подсветка | Аметист | `#7047E8` |
+| Дополнительный акцент | Холодный циан | `#63D9E8` |
+| Основной текст | Молочный | `#F5F2FF` |
+| Вторичный текст | Серо-лиловый | `#A7A1BC` |
+
+<p align="center">
+  <img src="assets/cinora-ui-concept.svg" alt="Визуальная концепция интерфейса CINORA в фиолетовой палитре" width="100%">
+</p>
+
+<sub>Это дизайнерская концепция, а не скриншот актуальной сборки. Фактический интерфейс может отличаться.</sub>
 
 ## О проекте
 
@@ -85,6 +106,16 @@ CINORA
 - **Retrofit + Gson** — сетевой слой.
 - **Coil 3** — загрузка изображений.
 - **Cloudflare Workers + D1** — серверные API и данные аккаунтов.
+
+## Структура репозитория
+
+| Путь | Назначение |
+|---|---|
+| `assets/` | Фирменная графика и концепты интерфейса |
+| `scripts/` | Проверяемые шаги подготовки Android-исходников |
+| `.github/workflows/` | CI-сборка Android APK и серверные workflow |
+| `cloudflare/` | Конфигурация backend-компонентов |
+| `CINORA-2.0.0-source.zip` | Базовый Android-проект, используемый CI |
 
 ## Сборка
 
@@ -160,6 +191,8 @@ CINORA не извлекает защищённые потоки, не обхо�
 ---
 
 <div align="center">
+
+<img src="assets/cinora-banner.svg" alt="CINORA violet signature" width="72%">
 
 **CINORA — медиатека, созданная для большого экрана.**
 
