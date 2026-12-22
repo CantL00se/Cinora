@@ -1,8 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="560" viewBox="0 0 1600 560" role="img" aria-labelledby="title desc">
-<title id="title">CINORA — Android TV media library</title><desc id="desc">Original dark cinematic banner with a violet and cyan glow and abstract screen panels.</desc>
-<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#080B16"/><stop offset=".55" stop-color="#12152B"/><stop offset="1" stop-color="#071D2B"/></linearGradient><radialGradient id="glow"><stop stop-color="#735BFF" stop-opacity=".48"/><stop offset="1" stop-color="#735BFF" stop-opacity="0"/></radialGradient><linearGradient id="accent"><stop stop-color="#9B8CFF"/><stop offset="1" stop-color="#4EE7E0"/></linearGradient></defs>
-<rect width="1600" height="560" fill="url(#bg)"/><circle cx="1230" cy="210" r="450" fill="url(#glow)"/>
-<g opacity=".18" stroke="#9DA9D5" fill="none"><path d="M0 430 420 80 780 560M500 0 950 560M1050 0 1450 560M0 160 500 560M1300 0 1600 300"/></g>
-<g transform="translate(900 90) rotate(-7 300 180)"><rect x="0" y="0" width="520" height="310" rx="26" fill="#171D36" stroke="#6370A8" stroke-opacity=".7" stroke-width="2"/><rect x="22" y="22" width="476" height="266" rx="16" fill="#0B1020"/><rect x="42" y="42" width="436" height="150" rx="10" fill="#22264A"/><path d="M42 166 150 90l90 65 82-88 156 99v26H42Z" fill="#4B4A88" opacity=".8"/><rect x="42" y="210" width="130" height="58" rx="7" fill="#252D4E"/><rect x="184" y="210" width="130" height="58" rx="7" fill="#252D4E"/><rect x="326" y="210" width="152" height="58" rx="7" fill="#252D4E"/></g>
-<g transform="translate(110 160)"><text x="0" y="0" fill="#F4F5FF" font-family="Inter,Arial,sans-serif" font-size="96" font-weight="800" letter-spacing="9">CINORA</text><rect x="4" y="34" width="250" height="5" rx="2.5" fill="url(#accent)"/><text x="4" y="100" fill="#B7BED8" font-family="Inter,Arial,sans-serif" font-size="28" letter-spacing="2">YOUR MEDIA. ONE SCREEN.</text><text x="4" y="165" fill="#8F9AB9" font-family="Inter,Arial,sans-serif" font-size="20">ANDROID TV  ·  PERSONAL MEDIA LIBRARY  ·  OPEN SOURCE</text></g>
-<text x="110" y="500" fill="#687493" font-family="Inter,Arial,sans-serif" font-size="16" letter-spacing="3">CINORA PROJECT</text></svg>
+<title id="title">CINORA — Violet media experience</title><desc id="desc">CINORA wordmark over a cinematic midnight-purple background with layered violet light and abstract screen geometry.</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#070711"/><stop offset=".52" stop-color="#15102B"/><stop offset="1" stop-color="#090B1C"/></linearGradient>
+ <radialGradient id="violet"><stop stop-color="#9B72FF" stop-opacity=".58"/><stop offset=".42" stop-color="#7047E8" stop-opacity=".25"/><stop offset="1" stop-color="#7047E8" stop-opacity="0"/></radialGradient>
+ <linearGradient id="line" x1="0" x2="1"><stop stop-color="#C5A8FF"/><stop offset=".55" stop-color="#8D67FF"/><stop offset="1" stop-color="#63D9E8"/></linearGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="28"/></filter>
+</defs>
+<rect width="1600" height="560" fill="url(#bg)"/><ellipse cx="1180" cy="250" rx="540" ry="410" fill="url(#violet)"/>
+<g opacity=".17" fill="none" stroke="#BCA8FF"><path d="M760 560 1110 0M940 560 1290 0M1120 560 1470 0M1300 560 1650 0"/><path d="M760 90h840M760 190h840M760 290h840M760 390h840"/></g>
+<g transform="translate(920 95)">
+ <rect x="36" y="26" width="500" height="310" rx="28" fill="#21183D" stroke="#A88AFF" stroke-opacity=".72" stroke-width="2"/>
+ <rect x="56" y="46" width="460" height="270" rx="17" fill="#0B0A19"/>
+ <rect x="76" y="66" width="420" height="150" rx="10" fill="#251C4A"/>
+ <circle cx="390" cy="130" r="95" fill="#8B65FF" opacity=".22" filter="url(#blur)"/>
+ <path d="M76 205 190 112l92 82 78-66 136 77v11H76Z" fill="#7051C8" opacity=".78"/>
+ <rect x="76" y="236" width="125" height="58" rx="8" fill="#211B3D"/><rect x="216" y="236" width="125" height="58" rx="8" fill="#211B3D"/><rect x="356" y="236" width="140" height="58" rx="8" fill="#211B3D"/>
+ <rect x="76" y="236" width="125" height="2" fill="#A987FF"/><rect x="216" y="236" width="125" height="2" fill="#8B65FF"/><rect x="356" y="236" width="140" height="2" fill="#63D9E8"/>
+</g>
+<g transform="translate(112 160)">
+ <text x="0" y="0" fill="#F7F3FF" font-family="Inter,Arial,sans-serif" font-size="104" font-weight="800" letter-spacing="10">CINORA</text>
+ <rect x="6" y="36" width="330" height="5" rx="2.5" fill="url(#line)"/>
+ <text x="6" y="104" fill="#D1C4F2" font-family="Inter,Arial,sans-serif" font-size="28" letter-spacing="3">YOUR MEDIA. ONE SCREEN.</text>
+ <text x="6" y="168" fill="#9388B4" font-family="Inter,Arial,sans-serif" font-size="19" letter-spacing="2">ANDROID TV  /  PERSONAL MEDIA LIBRARY  /  OPEN SOURCE</text>
+</g>
+<text x="116" y="505" fill="#655A83" font-family="Inter,Arial,sans-serif" font-size="15" letter-spacing="4">A CINEMATIC MEDIA EXPERIENCE</text>
+</svg>
