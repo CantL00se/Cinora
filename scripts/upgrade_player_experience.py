@@ -59,8 +59,32 @@ private fun Media3PlayerScreen('''
 
 @Composable
 private fun Media3PlayerScreen('''
- if embed not in s: raise SystemExit("Embed player anchor missing")
- s=s.replace(embed,dlg,1)
+ marker = "@Composable\nprivate fun Media3PlayerScreen("
+ marker_index = s.find(marker)
+ if marker_index < 0:
+  raise SystemExit("Media3 player composable anchor missing")
+ function_end = s.rfind("\n}", 0, marker_index)
+ if function_end < 0:
+  raise SystemExit("Official embed player closing brace missing")
+ if "Свернуть в окно" not in s[:marker_index]:
+  dialog_block = """
+    if (confirmExit) {
+        AlertDialog(
+            onDismissRequest = { confirmExit = false },
+            title = { Text("Завершить просмотр?") },
+            text = { Text("Можно свернуть видео в плавающее окно или закрыть плеер.") },
+            confirmButton = { TextButton(onClick = {
+                confirmExit = false
+                val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().firstOrNull()
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) runCatching {
+                    activity?.enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16,9)).build())
+                }
+            }) { Text("Свернуть в окно") } },
+            dismissButton = { TextButton(onClick = { confirmExit = false; onExit() }) { Text("Закрыть плеер") } }
+        )
+    }
+"""
+  s = s[:function_end] + "\n" + dialog_block + s[function_end:]
  s=s.replace("    var playerView by remember { mutableStateOf<PlayerView?>(null) }","""    var playerView by remember { mutableStateOf<PlayerView?>(null) }
     var confirmExit by remember { mutableStateOf(false) }
     DisposableEffect(sourceUri) { PlaybackSession.isActive = true; onDispose { PlaybackSession.isActive = false } }""",1)
