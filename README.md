@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/cinora-banner.svg" alt="CINORA — Android TV media library" width="100%">
+<img src="https://raw.githubusercontent.com/CantL00se/Cinora/main/assets/cinora-banner.svg" alt="CINORA — Android TV media library" width="960">
 
 # CINORA
 
@@ -34,7 +34,7 @@ CINORA использует тёмную кинематографичную ос
 | Вторичный текст | Серо-лиловый | `#A7A1BC` |
 
 <p align="center">
-  <img src="assets/cinora-ui-concept.svg" alt="Визуальная концепция интерфейса CINORA в фиолетовой палитре" width="100%">
+  <img src="https://raw.githubusercontent.com/CantL00se/Cinora/main/assets/cinora-ui-concept.svg" alt="Визуальная концепция интерфейса CINORA в фиолетовой палитре" width="100%">
 </p>
 
 <sub>Это дизайнерская концепция, а не скриншот актуальной сборки. Фактический интерфейс может отличаться.</sub>
@@ -69,7 +69,7 @@ CINORA — Android TV-приложение с русскоязычным инт�
 Ниже — фирменная иллюстрация проекта, а не скриншот работающего приложения. Реальные скриншоты экранов будут добавлены после проверки актуальной сборки на Android TV.
 
 <p align="center">
-  <img src="assets/cinora-ui-concept.svg" alt="Концепт интерфейса CINORA — не реальный скриншот" width="100%">
+  <img src="https://raw.githubusercontent.com/CantL00se/Cinora/main/assets/cinora-ui-concept.svg" alt="Концепт интерфейса CINORA — не реальный скриншот" width="100%">
 </p>
 
 <sub>Иллюстрация показывает направление дизайна. Она не является снимком работающей сборки.</sub>
@@ -192,7 +192,7 @@ CINORA не извлекает защищённые потоки, не обхо�
 
 <div align="center">
 
-<img src="assets/cinora-banner.svg" alt="CINORA violet signature" width="72%">
+<img src="https://raw.githubusercontent.com/CantL00se/Cinora/main/assets/cinora-banner.svg" alt="CINORA violet signature" width="72%">
 
 **CINORA — медиатека, созданная для большого экрана.**
 
