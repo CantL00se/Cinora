@@ -113,7 +113,7 @@ jobs:
             scripts/harden_catalog_errors.py \
             scripts/fix_home_catalog.py \
             scripts/add_embed_player.py \
-            scripts/integrate_vk_rutube.py \\
+            scripts/integrate_vk_rutube.py \
             scripts/upgrade_player_experience.py
           echo "All CINORA patch scripts compile."
 
