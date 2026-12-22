@@ -92,3 +92,5 @@ g,n2=re.subn(r'versionName\s*=\s*"2\.0\.6"','versionName = "2.0.7"',g,count=1)
 if n1!=1 or n2!=1: raise SystemExit("Version bump failed")
 gradle.write_text(g)
 if 'supportsPictureInPicture="true"' not in x or 'PlaybackSession.isActive = true' not in s or 'Завершить просмотр?' not in s: raise SystemExit("PiP/player validation failed")
+
+# Revalidated by CI after workflow continuation fix.
