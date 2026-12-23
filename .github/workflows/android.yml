@@ -114,7 +114,8 @@ jobs:
             scripts/fix_home_catalog.py \
             scripts/add_embed_player.py \
             scripts/integrate_vk_rutube.py \
-            scripts/upgrade_player_experience.py
+            scripts/upgrade_player_experience.py \
+            scripts/integrate_google_auth.py
           echo "All CINORA patch scripts compile."
 
       - name: Apply media permissions and UI redesign
@@ -163,6 +164,14 @@ jobs:
           test -f "$PROJECT/app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
           if ! grep -q 'Мои источники' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"; then echo 'Source label differs in this archive; keeping original UI'; fi
           if ! grep -q 'Настройки' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"; then echo 'Settings label differs in this archive; keeping original UI'; fi
+
+      - name: Integrate Firebase Google Authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$GITHUB_WORKSPACE/google-services.json"
+          cp "$GITHUB_WORKSPACE/google-services.json" "$PROJECT/app/google-services.json"
+          python3 scripts/integrate_google_auth.py "$PROJECT"
 
       - name: Upload prepared source for inspection
         uses: actions/upload-artifact@v4
