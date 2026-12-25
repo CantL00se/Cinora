@@ -390,8 +390,8 @@ if __import__("os").environ.get("CINORA_FINAL_ADAPTIVE_PASS") == "1":
     }
 
 """
-    if "storeFile = file(System.getProperty(\\"user.home\\") + \\"/.android/debug.keystore\\")" not in gradle:
-        anchor = "    defaultConfig {\\n"
+    if 'storeFile = file(System.getProperty("user.home") + "/.android/debug.keystore")' not in gradle:
+        anchor = "    defaultConfig {\n"
         if anchor not in gradle:
             raise SystemExit("Debug signing insertion point missing in app Gradle file")
         gradle = gradle.replace(anchor, debug_signing + anchor, 1)
