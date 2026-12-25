@@ -67,7 +67,8 @@ fun PlatformVideoDialog(
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.mediaPlaybackRequiresUserGesture = true
-                        settings.setSupportMultipleWindows(false)
+                        settings.setSupportMultipleWindows(true)
+                        settings.javaScriptCanOpenWindowsAutomatically = true
                         settings.loadsImagesAutomatically = true
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
@@ -76,6 +77,8 @@ fun PlatformVideoDialog(
                         webViewClient = object : WebViewClient() {
                             override fun onPageStarted(v: WebView?, url: String?, icon: android.graphics.Bitmap?) {
                                 progress = 1; error = null
+                                val selected = url?.let { if (vk) parseVk(it) else parseRutube(it) }
+                                if (selected != null) onVideoSelected(selected)
                             }
                             override fun onPageFinished(v: WebView?, url: String?) { progress = 100 }
                             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
@@ -95,6 +98,27 @@ fun PlatformVideoDialog(
                         }
                         webChromeClient = object : WebChromeClient() {
                             override fun onProgressChanged(v: WebView?, value: Int) { progress = value }
+                            override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message): Boolean {
+                                val popup = WebView(view.context)
+                                popup.settings.javaScriptEnabled = true
+                                popup.settings.domStorageEnabled = true
+                                popup.webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
+                                        val target = request.url.toString()
+                                        val selected = if (vk) parseVk(target) else parseRutube(target)
+                                        if (selected != null) { onVideoSelected(selected); return true }
+                                        return false
+                                    }
+                                    override fun onPageStarted(v: WebView?, url: String?, icon: android.graphics.Bitmap?) {
+                                        val selected = url?.let { if (vk) parseVk(it) else parseRutube(it) }
+                                        if (selected != null) onVideoSelected(selected)
+                                    }
+                                }
+                                val transport = resultMsg.obj as? WebView.WebViewTransport ?: run { popup.destroy(); return false }
+                                transport.webView = popup
+                                resultMsg.sendToTarget()
+                                return true
+                            }
                         }
                         loadUrl(searchUrl)
                         requestFocus()
