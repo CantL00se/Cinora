@@ -277,7 +277,13 @@ jobs:
           CERTS="$("$APKSIGNER" verify --print-certs "$APK_PATH")"
           SHA1="$(printf '%s\n' "$CERTS" | sed -n 's/.*certificate SHA-1 digest: //Ip' | head -n 1 | tr '[:lower:]' '[:upper:]')"
           test -n "$SHA1"
-          echo "CINORA APK signing SHA-1: $SHA1"
+          KEY_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sed -n 's/.*SHA1: //p' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          test -n "$KEY_SHA1"
+          if [ "$KEY_SHA1" != "$SHA1" ]; then
+            echo "APK signing key mismatch: cached keystore SHA-1=$KEY_SHA1, APK SHA-1=$SHA1"
+            exit 1
+          fi
+          echo "CINORA APK signing SHA-1: $SHA1 (matches cached debug keystore)"
           echo "## Firebase Android signing fingerprint" >> "$GITHUB_STEP_SUMMARY"
           echo "`$SHA1`" >> "$GITHUB_STEP_SUMMARY"
 
