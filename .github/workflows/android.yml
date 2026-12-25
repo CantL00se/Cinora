@@ -117,7 +117,7 @@ jobs:
             scripts/integrate_vk_rutube.py \
             scripts/upgrade_player_experience.py \
             scripts/fix_watch_progress.py \
-            scripts/integrate_google_auth.py \\
+            scripts/integrate_google_auth.py \
             scripts/upgrade_search_seasons_splash.py
           echo "All CINORA patch scripts compile."
 
