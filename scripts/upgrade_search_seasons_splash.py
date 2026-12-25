@@ -277,4 +277,26 @@ new_js = '''                                    if (window.__cinoraNavigationHoo
 if old_js in dialog: dialog = dialog.replace(old_js, new_js, 1)
 elif "window.__cinoraNavigationHook" not in dialog: raise SystemExit("Platform search DOM hook missing")
 dialog_path.write_text(dialog, encoding="utf-8")
+
+# Make remaining secondary actions visibly button-like. Keep the top navigation tabs,
+# whose capsule backgrounds and focus borders are already custom-designed.
+ui = ui_path.read_text(encoding="utf-8")
+nav_start = ui.find("@Composable\nprivate fun TopBar(")
+nav_end = ui.find("\n@Composable\nprivate fun HomePage", nav_start)
+if nav_start >= 0 and nav_end > nav_start:
+    nav = ui[nav_start:nav_end]
+    before = ui[:nav_start].replace("TextButton(", "OutlinedButton(")
+    after = ui[nav_end:].replace("TextButton(", "OutlinedButton(")
+    ui = before + nav + after
+ui_path.write_text(ui, encoding="utf-8")
+
+player = player_path.read_text(encoding="utf-8")
+player = player.replace("TextButton(", "OutlinedButton(")
+player = player.replace("confirmButton = { OutlinedButton(", "confirmButton = { Button(")
+player_path.write_text(player, encoding="utf-8")
+
+dialog = dialog_path.read_text(encoding="utf-8")
+dialog = dialog.replace("TextButton(", "OutlinedButton(")
+dialog_path.write_text(dialog, encoding="utf-8")
+
 print("CINORA search, seasons, progress resume, visual controls and native splash upgraded.")
