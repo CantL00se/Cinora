@@ -15,6 +15,7 @@ on:
       - "CHANGELOG.md"
       - "RELEASE_CHECKLIST.md"
       - "cloudflare/**"
+      - "google-services.json"
   workflow_dispatch:
 
 permissions:
@@ -222,10 +223,24 @@ jobs:
             printf '%s\n' "$RESPONSE"
           fi
 
+      - name: Restore stable Android debug signing key
+        id: debug-keystore-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: cinora-android-debug-keystore-v1
+
       - name: Run unit tests and build debug APK
         shell: bash
         working-directory: ${{ env.PROJECT }}
         run: gradle --no-daemon --stacktrace --init-script "$RUNNER_TEMP/cinora-compat.init.gradle" clean testDebugUnitTest assembleDebug
+
+      - name: Save stable Android debug signing key
+        if: steps.debug-keystore-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: cinora-android-debug-keystore-v1
 
       - name: Verify APK output
         shell: bash
