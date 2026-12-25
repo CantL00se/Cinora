@@ -106,7 +106,7 @@ fun PlatformVideoDialog(
                         webChromeClient = FullscreenVideoChromeClient(
                             hostWindow = dialogWindow,
                             onProgress = { progress = it },
-                            onCreateWindow = { view, isDialog, isUserGesture, resultMsg ->
+                            onCreateWindowHandler = { view, isDialog, isUserGesture, resultMsg ->
                                 val popup = WebView(view.context)
                                 popup.settings.javaScriptEnabled = true
                                 popup.settings.domStorageEnabled = true
