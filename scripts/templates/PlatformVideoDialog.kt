@@ -74,8 +74,9 @@ fun PlatformVideoDialog(
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.mediaPlaybackRequiresUserGesture = true
-                        settings.setSupportMultipleWindows(true)
-                        settings.javaScriptCanOpenWindowsAutomatically = true
+                        // Keep provider popups in this WebView so every selected URL is observable.
+                        settings.setSupportMultipleWindows(false)
+                        settings.javaScriptCanOpenWindowsAutomatically = false
                         settings.loadsImagesAutomatically = true
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
@@ -87,7 +88,29 @@ fun PlatformVideoDialog(
                                 val selected = url?.let { if (vk) parseVk(it) else parseRutube(it) }
                                 if (selected != null) onVideoSelected(selected)
                             }
-                            override fun onPageFinished(v: WebView?, url: String?) { progress = 100 }
+                            override fun onPageFinished(v: WebView?, url: String?) {
+                                progress = 100
+                                // VK/RUTUBE frequently use target=_blank and window.open for video cards.
+                                // Force those navigations into this observed WebView, where URL parsing can hand off playback.
+                                v?.evaluateJavascript("""(function() {
+                                    function normalizeLinks(root) {
+                                        (root || document).querySelectorAll('a[target="_blank"], a[target="_new"]').forEach(function(a) {
+                                            a.setAttribute('target', '_self');
+                                        });
+                                    }
+                                    normalizeLinks(document);
+                                    new MutationObserver(function() { normalizeLinks(document); })
+                                        .observe(document.documentElement, { childList: true, subtree: true });
+                                    window.open = function(url) {
+                                        if (url) window.location.href = String(url);
+                                        return window;
+                                    };
+                                    document.addEventListener('click', function(event) {
+                                        var link = event.target && event.target.closest ? event.target.closest('a') : null;
+                                        if (link && link.href) link.target = '_self';
+                                    }, true);
+                                })();""", null)
+                            }
                             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                                 if (!r.isForMainFrame) return false
                                 val url = r.url.toString()
@@ -105,33 +128,7 @@ fun PlatformVideoDialog(
                         }
                         webChromeClient = FullscreenVideoChromeClient(
                             hostWindow = dialogWindow,
-                            onProgress = { progress = it },
-                            onCreateWindowHandler = { view, isDialog, isUserGesture, resultMsg ->
-                                val popup = WebView(view.context)
-                                popup.settings.javaScriptEnabled = true
-                                popup.settings.domStorageEnabled = true
-                                popup.webViewClient = object : WebViewClient() {
-                                    override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
-                                        val target = request.url.toString()
-                                        val selected = if (vk) parseVk(target) else parseRutube(target)
-                                        if (selected != null) { onVideoSelected(selected); return true }
-                                        return false
-                                    }
-                                    override fun onPageStarted(v: WebView?, url: String?, icon: android.graphics.Bitmap?) {
-                                        val selected = url?.let { if (vk) parseVk(it) else parseRutube(it) }
-                                        if (selected != null) onVideoSelected(selected)
-                                    }
-                                }
-                                val transport = resultMsg.obj as? WebView.WebViewTransport
-                                if (transport == null) {
-                                    popup.destroy()
-                                    false
-                                } else {
-                                    transport.webView = popup
-                                    resultMsg.sendToTarget()
-                                    true
-                                }
-                            }
+                            onProgress = { progress = it }
                         ).also { fullScreenChromeClient = it }
                         loadUrl(searchUrl)
                         requestFocus()
