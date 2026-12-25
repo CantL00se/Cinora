@@ -24,8 +24,8 @@ patch("app/build.gradle.kts",
     id("com.google.gms.google-services")
 }''', "App Google Services plugin")
 patch("app/build.gradle.kts",
-'''        versionCode = 12
-        versionName = "2.0.7"''',
+'''        versionCode = 14
+        versionName = "2.0.9"''',
 '''        versionCode = 13
         versionName = "2.0.8"''', "App version")
 patch("app/build.gradle.kts",
