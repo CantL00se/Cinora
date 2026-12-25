@@ -142,6 +142,7 @@ shutil.copyfile(template, target)
 fullscreen_client_source = r"""package ru.lumen.tv.player
 
 import android.os.Build
+import android.os.Message
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -158,7 +159,8 @@ import android.widget.FrameLayout
  */
 class FullscreenVideoChromeClient(
     private val hostWindow: Window?,
-    private val onProgress: (Int) -> Unit = {}
+    private val onProgress: (Int) -> Unit = {},
+    private val onCreateWindowHandler: ((WebView, Boolean, Boolean, Message) -> Boolean)? = null
 ) : WebChromeClient() {
     private var customView: View? = null
     private var customViewCallback: CustomViewCallback? = null
@@ -167,6 +169,10 @@ class FullscreenVideoChromeClient(
 
     val isFullscreen: Boolean
         get() = customView != null
+
+    override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+        return onCreateWindowHandler?.invoke(view, isDialog, isUserGesture, resultMsg) ?: false
+    }
 
     override fun onProgressChanged(view: WebView?, newProgress: Int) {
         super.onProgressChanged(view, newProgress)
