@@ -122,10 +122,15 @@ fun PlatformVideoDialog(
                                         if (selected != null) onVideoSelected(selected)
                                     }
                                 }
-                                val transport = resultMsg.obj as? WebView.WebViewTransport ?: run { popup.destroy(); return@FullscreenVideoChromeClient false }
-                                transport.webView = popup
-                                resultMsg.sendToTarget()
-                                true
+                                val transport = resultMsg.obj as? WebView.WebViewTransport
+                                if (transport == null) {
+                                    popup.destroy()
+                                    false
+                                } else {
+                                    transport.webView = popup
+                                    resultMsg.sendToTarget()
+                                    true
+                                }
                             }
                         ).also { fullScreenChromeClient = it }
                         loadUrl(searchUrl)
