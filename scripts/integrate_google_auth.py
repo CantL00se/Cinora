@@ -23,11 +23,29 @@ patch("app/build.gradle.kts",
 '''    id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.gms.google-services")
 }''', "App Google Services plugin")
-patch("app/build.gradle.kts",
-'''        versionCode = 14
-        versionName = "2.0.9"''',
-'''        versionCode = 13
-        versionName = "2.0.8"''', "App version")
+def patch_app_version():
+    path = root / "app/build.gradle.kts"
+    source = path.read_text()
+    target = '''        versionCode = 14
+        versionName = "2.0.9"'''
+    if source.count(target) == 1:
+        return
+    candidates = [
+        '''        versionCode = 12
+        versionName = "2.0.7"''',
+        '''        versionCode = 13
+        versionName = "2.0.8"''',
+    ]
+    matches = [candidate for candidate in candidates if source.count(candidate) == 1]
+    if len(matches) != 1:
+        raise SystemExit(
+            "App version: expected exactly one supported source version "
+            "(2.0.7 or 2.0.8), or the target 2.0.9; "
+            f"found {[source.count(candidate) for candidate in candidates]}"
+        )
+    path.write_text(source.replace(matches[0], target, 1))
+
+patch_app_version()
 patch("app/build.gradle.kts",
 '''    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 ''',
