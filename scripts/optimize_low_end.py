@@ -105,7 +105,7 @@ new_refresh = """    fun refreshHome() {
     }"""
 if old_refresh in vm:
     vm = vm.replace(old_refresh, new_refresh, 1)
-elif "val trendingTask = async(Dispatchers.IO)" not in vm:
+elif "val trendingTask = async(Dispatchers.IO)" not in vm and "repository.homeCatalog()" not in vm:
     raise SystemExit("Home refresh implementation anchor missing")
 viewmodel.write_text(vm, encoding="utf-8")
 
