@@ -316,8 +316,8 @@ if "FullscreenVideoChromeClient" not in dialog_source:
         "                            .also { fullScreenChromeClient = it }\n",
         1
     )
-    if "FullscreenVideoChromeClient(" not in dialog_source or "onCreateWindow = {" not in dialog_source:
-        raise SystemExit("Fullscreen or popup-window handler is missing from the VK/RUTUBE search dialog")
+    if "FullscreenVideoChromeClient(" not in dialog_source or "setSupportMultipleWindows(false)" not in dialog_source or "window.open = function(url)" not in dialog_source:
+        raise SystemExit("Fullscreen or same-WebView video-navigation handler is missing from the VK/RUTUBE search dialog")
     target.write_text(dialog_source, encoding="utf-8")
 
 player_path = project / "app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
