@@ -17,6 +17,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import ru.lumen.tv.player.FullscreenVideoChromeClient
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
@@ -33,17 +36,21 @@ fun PlatformVideoDialog(
     var web by remember { mutableStateOf<WebView?>(null) }
     var progress by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
+    var fullScreenChromeClient by remember { mutableStateOf<FullscreenVideoChromeClient?>(null) }
 
     BackHandler {
-        if (web?.canGoBack() == true) web?.goBack() else onDismiss()
+        if (fullScreenChromeClient?.isFullscreen == true) fullScreenChromeClient?.hideFullscreen()
+        else if (web?.canGoBack() == true) web?.goBack() else onDismiss()
     }
     DisposableEffect(Unit) {
         onDispose {
+            fullScreenChromeClient?.dispose()
             web?.apply { stopLoading(); loadUrl("about:blank"); removeAllViews(); destroy() }
             web = null
         }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         Surface(Modifier.fillMaxSize(.98f), shape = RoundedCornerShape(16.dp), color = Color(0xFF10121A)) {
             Column(Modifier.fillMaxSize().padding(10.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -96,9 +103,10 @@ fun PlatformVideoDialog(
                                 if (r?.isForMainFrame == true) error = "Не удалось загрузить поиск. Проверь подключение."
                             }
                         }
-                        webChromeClient = object : WebChromeClient() {
-                            override fun onProgressChanged(v: WebView?, value: Int) { progress = value }
-                            override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message): Boolean {
+                        webChromeClient = FullscreenVideoChromeClient(
+                            hostWindow = dialogWindow,
+                            onProgress = { progress = it },
+                            onCreateWindow = { view, isDialog, isUserGesture, resultMsg ->
                                 val popup = WebView(view.context)
                                 popup.settings.javaScriptEnabled = true
                                 popup.settings.domStorageEnabled = true
@@ -114,12 +122,12 @@ fun PlatformVideoDialog(
                                         if (selected != null) onVideoSelected(selected)
                                     }
                                 }
-                                val transport = resultMsg.obj as? WebView.WebViewTransport ?: run { popup.destroy(); return false }
+                                val transport = resultMsg.obj as? WebView.WebViewTransport ?: run { popup.destroy(); return@FullscreenVideoChromeClient false }
                                 transport.webView = popup
                                 resultMsg.sendToTarget()
-                                return true
+                                true
                             }
-                        }
+                        ).also { fullScreenChromeClient = it }
                         loadUrl(searchUrl)
                         requestFocus()
                     }
