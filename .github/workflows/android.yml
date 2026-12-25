@@ -174,7 +174,7 @@ jobs:
           cp "$GITHUB_WORKSPACE/google-services.json" "$PROJECT/app/google-services.json"
           python3 scripts/integrate_google_auth.py "$PROJECT"
           # Re-apply adaptive UI and memory guards after all feature patches.
-          python3 scripts/optimize_low_end.py "$PROJECT"
+          CINORA_FINAL_ADAPTIVE_PASS=1 python3 scripts/optimize_low_end.py "$PROJECT"
 
       - name: Upload prepared source for inspection
         uses: actions/upload-artifact@v4
