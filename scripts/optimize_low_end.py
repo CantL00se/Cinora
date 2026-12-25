@@ -250,6 +250,28 @@ if __import__("os").environ.get("CINORA_FINAL_ADAPTIVE_PASS") == "1":
                 TextButton(onClick = { genre = "Любой жанр"; year = "Любой год"; rating = "Любой рейтинг"; onFilters(null, null, null) }) { Text("Сбросить") }
             }"""
     replace_once(old_filters, new_filters, "catalog filters wrap")
+
+    # Source variants may change filter contents while keeping one compact Row.
+    catalog_start = source.find("private fun CatalogPage(")
+    loading_start = source.find("        if (loading)", catalog_start)
+    filter_row_start = source.rfind("        Row(", catalog_start, loading_start)
+    if catalog_start >= 0 and loading_start > catalog_start and filter_row_start >= 0:
+        line_end = source.find("\n", filter_row_start)
+        filter_line = source[filter_row_start:line_end]
+        if "verticalAlignment = Alignment.CenterVertically" in filter_line:
+            wrapped_line = filter_line.replace("Row(", "FlowRow(", 1)
+            wrapped_line = wrapped_line.replace("Arrangement.spacedBy(10.dp)", "Arrangement.spacedBy(8.dp)", 1)
+            wrapped_line = wrapped_line.replace("verticalAlignment = Alignment.CenterVertically", "verticalArrangement = Arrangement.spacedBy(8.dp)", 1)
+            source = source[:filter_row_start] + wrapped_line + source[line_end:]
+
+    media_start = source.find("private fun MediaCard(")
+    focus_state = source.find("var focused by remember { mutableStateOf(false) }", media_start)
+    if media_start >= 0 and focus_state >= 0:
+        source = source[:focus_state] + source[focus_state:].replace(
+            "var focused by remember { mutableStateOf(false) }",
+            "var focused by remember(item.id) { mutableStateOf(false) }", 1
+        )
+
     replace_once("Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 42.dp, vertical = 34.dp)",
         "Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = responsivePagePadding(), vertical = 20.dp)", "detail gutters")
     replace_once("model = item.posterUrl,\n                contentDescription = item.title,",
@@ -352,6 +374,27 @@ if __import__("os").environ.get("CINORA_FINAL_ADAPTIVE_PASS") == "1":
     gradle = app_gradle.read_text(encoding="utf-8")
     gradle = gradle.replace("versionCode = 14", "versionCode = 15", 1)
     gradle = gradle.replace('versionName = "2.0.9"', 'versionName = "2.1.0"', 1)
+    debug_signing = """    signingConfigs {
+        getByName("debug") {
+            storeFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+"""
+    if "storeFile = file(System.getProperty(\\"user.home\\") + \\"/.android/debug.keystore\\")" not in gradle:
+        anchor = "    defaultConfig {\\n"
+        if anchor not in gradle:
+            raise SystemExit("Debug signing insertion point missing in app Gradle file")
+        gradle = gradle.replace(anchor, debug_signing + anchor, 1)
     app_gradle.write_text(gradle, encoding="utf-8")
     print("CINORA adaptive UI and low-memory catalog protections applied.")
     
