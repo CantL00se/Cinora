@@ -237,7 +237,7 @@ jobs:
           KEYSTORE="$HOME/.android/debug.keystore"
           mkdir -p "$(dirname "$KEYSTORE")"
           if [ ! -s "$KEYSTORE" ]; then
-            keytool -genkeypair -v \\
+            keytool -genkeypair -v \
               -keystore "$KEYSTORE" \\
               -storepass android \\
               -keypass android \\
