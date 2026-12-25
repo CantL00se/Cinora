@@ -116,6 +116,7 @@ jobs:
             scripts/add_embed_player.py \
             scripts/integrate_vk_rutube.py \
             scripts/upgrade_player_experience.py \
+            scripts/fix_watch_progress.py \
             scripts/integrate_google_auth.py
           echo "All CINORA patch scripts compile."
 
@@ -162,6 +163,7 @@ jobs:
           python3 scripts/add_embed_player.py "$PROJECT"
           python3 scripts/integrate_vk_rutube.py "$PROJECT"
           python3 scripts/upgrade_player_experience.py "$PROJECT"
+          python3 scripts/fix_watch_progress.py "$PROJECT"
           test -f "$PROJECT/app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
           if ! grep -q 'Мои источники' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"; then echo 'Source label differs in this archive; keeping original UI'; fi
           if ! grep -q 'Настройки' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"; then echo 'Settings label differs in this archive; keeping original UI'; fi
