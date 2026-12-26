@@ -25,7 +25,7 @@ def block_end(source: str, opening: int) -> int:
         if in_string:
             if escaped:
                 escaped = False
-            elif c == "\\\\":
+            elif c == "\\":
                 escaped = True
             elif c == '"':
                 in_string = False
@@ -100,6 +100,6 @@ hardening = """
 -renamesourcefileattribute SourceFile
 """
 if "-renamesourcefileattribute SourceFile" not in rule_text:
-    rules.write_text(rule_text.rstrip() + "\\n" + hardening, encoding="utf-8")
+    rules.write_text(rule_text.rstrip() + "\n" + hardening, encoding="utf-8")
 
 print("CINORA release hardening configured: R8, resource shrinking, non-debuggable release, backup disabled.")
