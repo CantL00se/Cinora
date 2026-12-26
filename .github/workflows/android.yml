@@ -307,22 +307,6 @@ jobs:
               known = ", ".join(sorted(x for x in registered if x)) or "нет SHA-1"
               print(f"::warning::Google OAuth fingerprint mismatch. APK SHA-1: {actual}; Firebase SHA-1: {known}. Add this APK SHA-1 to Firebase > Project settings > Android app ru.cinora.tv and replace google-services.json.")
               print("Required SHA-1: " + ":".join(actual[i:i+2] for i in range(0, len(actual), 2)))
-              with open(sys.argv[1], encoding="utf-8") as source:
-                  pass
-          else:
-              print("Firebase Android OAuth certificate fingerprint matches this APK.")
-          PY
-          python3 - "$GITHUB_WORKSPACE/google-services.json" "$SHA1" <<'PY'
-          import json, sys
-          config = json.load(open(sys.argv[1], encoding="utf-8"))
-          actual = sys.argv[2].replace(":", "").upper()
-          registered = {
-              client.get("client_info", {}).get("android_client_info", {}).get("certificate_hash", "").replace(":", "").upper()
-              for client in config.get("client", [])
-          }
-          if actual not in registered:
-              print(f"::warning::Google Sign-In SHA-1 mismatch. APK={actual}; Firebase has {sorted(x for x in registered if x)}. Add this SHA-1 in Firebase Android app settings and replace google-services.json.")
-              print("Required SHA-1: " + ":".join(actual[i:i+2] for i in range(0, len(actual), 2)))
           else:
               print("Firebase Android OAuth certificate fingerprint matches this APK.")
           PY
