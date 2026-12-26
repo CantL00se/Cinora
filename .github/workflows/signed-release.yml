@@ -3,6 +3,8 @@ name: CINORA Signed Production Build
 on:
   workflow_dispatch:
   push:
+    branches:
+      - "release/security-rebuild"
     tags:
       - "v*"
 
