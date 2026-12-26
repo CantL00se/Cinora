@@ -120,7 +120,7 @@ jobs:
             scripts/integrate_google_auth.py \
             scripts/upgrade_search_seasons_splash.py \
             scripts/upgrade_cinora_expressive.py \
-            scripts/material_expressive_theme.py \\
+            scripts/material_expressive_theme.py \
             scripts/cinora_glow_pass.py
           echo "All CINORA patch scripts compile."
 
