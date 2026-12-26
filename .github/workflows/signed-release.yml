@@ -91,7 +91,7 @@ jobs:
           import os, pathlib, sys
           roots = [str(p.parent) for p in pathlib.Path(sys.argv[1]).rglob("settings.gradle.kts")]
           if len(roots) != 1: raise SystemExit(f"Expected one Android project root, found {len(roots)}")
-          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env: env.write("PROJECT=" + roots[0] + "\\n")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env: env.write("PROJECT=" + roots[0] + "\n")
           PY
 
       - name: Apply release hardening
