@@ -17,28 +17,62 @@ for path in (gradle, manifest, rules):
 text = gradle.read_text(encoding="utf-8")
 
 def block_end(source: str, opening: int) -> int:
+    """Find a matching Kotlin DSL brace while ignoring comments and string literals."""
     depth = 0
-    in_string = False
-    escaped = False
-    for i in range(opening, len(source)):
-        c = source[i]
-        if in_string:
-            if escaped:
-                escaped = False
-            elif c == "\\":
-                escaped = True
-            elif c == '"':
-                in_string = False
+    i = opening
+    state = "code"
+    while i < len(source):
+        if state == "line_comment":
+            if source[i] == "\\n":
+                state = "code"
+            i += 1
             continue
+        if state == "block_comment":
+            if source.startswith("*/", i):
+                state = "code"
+                i += 2
+            else:
+                i += 1
+            continue
+        if state == "string":
+            if source[i] == "\\\\":
+                i += 2
+            elif source[i] == '"':
+                state = "code"
+                i += 1
+            else:
+                i += 1
+            continue
+        if state == "triple_string":
+            if source.startswith('"""', i):
+                state = "code"
+                i += 3
+            else:
+                i += 1
+            continue
+        if source.startswith("//", i):
+            state = "line_comment"
+            i += 2
+            continue
+        if source.startswith("/*", i):
+            state = "block_comment"
+            i += 2
+            continue
+        if source.startswith('"""', i):
+            state = "triple_string"
+            i += 3
+            continue
+        c = source[i]
         if c == '"':
-            in_string = True
+            state = "string"
         elif c == "{":
             depth += 1
         elif c == "}":
             depth -= 1
             if depth == 0:
                 return i
-    raise SystemExit("Unbalanced Gradle braces")
+        i += 1
+    raise SystemExit("Unbalanced Gradle braces in Kotlin DSL block")
 
 if 'create("release")' not in text:
     marker = "    signingConfigs {"
