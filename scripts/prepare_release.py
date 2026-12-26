@@ -56,6 +56,7 @@ if 'create("release")' not in text:
             if (!storePath.isNullOrBlank() && !storePass.isNullOrBlank() &&
                 !alias.isNullOrBlank() && !keyPass.isNullOrBlank()) {
                 storeFile = file(storePath)
+                storeType = "PKCS12"
                 storePassword = storePass
                 keyAlias = alias
                 keyPassword = keyPass
