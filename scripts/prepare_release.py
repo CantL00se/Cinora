@@ -90,7 +90,7 @@ gradle.write_text(text, encoding="utf-8")
 manifest_text = manifest.read_text(encoding="utf-8")
 manifest_text = manifest_text.replace('android:allowBackup="true"', 'android:allowBackup="false"')
 if 'android:allowBackup="false"' not in manifest_text:
-    manifest_text = manifest_text.replace("<application", '<application\\n        android:allowBackup="false"', 1)
+    manifest_text = manifest_text.replace("<application", '<application android:allowBackup="false"', 1)
 manifest.write_text(manifest_text, encoding="utf-8")
 
 rule_text = rules.read_text(encoding="utf-8")
