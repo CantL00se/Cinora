@@ -5,7 +5,7 @@ project = Path(sys.argv[1])
 player_path = project / "app/src/main/java/ru/lumen/tv/player/PlayerScreen.kt"
 player = player_path.read_text(encoding="utf-8")
 
-old_call = "OfficialEmbedPlayer(item.title, embedUrl, sourceUri, onProgress, onExit)"
+old_call = "OfficialEmbedPlayer(item.title, embedUrl, sourceUri, onExit)"
 new_call = "OfficialEmbedPlayer(item.title, embedUrl, sourceUri, startPositionMs, onProgress, onExit)"
 if old_call in player:
     player = player.replace(old_call, new_call, 1)
