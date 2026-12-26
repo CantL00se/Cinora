@@ -82,13 +82,13 @@ def find_block(source: str, pattern: str):
     opening = source.find("{", match.start(), match.end())
     return opening, block_end(source, opening)
 
-android_block = find_block(text, r"^\\s*android\\s*\\{")
+android_block = find_block(text, r"^\s*android\s*\{")
 if android_block is None:
     raise SystemExit("Could not locate android block in app/build.gradle.kts")
 android_open, android_close = android_block
 
 if 'create("release")' not in text:
-    signing_block = find_block(text, r"^\\s*signingConfigs\\s*\\{")
+    signing_block = find_block(text, r"^\s*signingConfigs\s*\{")
     release_signing = '''
         signingConfigs {
             create("release") {
@@ -126,10 +126,10 @@ if 'create("release")' not in text:
             }
         ''' + text[end:]
     else:
-        text = text[:android_close] + "\\n" + release_signing + text[android_close:]
+        text = text[:android_close] + "\n" + release_signing + text[android_close:]
 
 if 'getByName("release")' not in text:
-    build_block = find_block(text, r"^\\s*buildTypes\\s*\\{")
+    build_block = find_block(text, r"^\s*buildTypes\s*\{")
     release_type = '''
         buildTypes {
             getByName("release") {
@@ -160,8 +160,8 @@ if 'getByName("release")' not in text:
         ''' + text[end:]
     else:
         # Recalculate android block after signing config insertion.
-        _, android_close = find_block(text, r"^\\s*android\\s*\\{")
-        text = text[:android_close] + "\\n" + release_type + text[android_close:]
+        _, android_close = find_block(text, r"^\s*android\s*\{")
+        text = text[:android_close] + "\n" + release_type + text[android_close:]
 
 gradle.write_text(text, encoding="utf-8")
 
