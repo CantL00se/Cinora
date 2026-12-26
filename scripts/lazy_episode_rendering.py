@@ -73,4 +73,4 @@ if "activeEpisodesKey == key" not in vm:
         raise SystemExit("Episode result update anchor not found")
     vm = vm.replace(result_anchor, "                if (activeEpisodesKey == key && _state.value.details?.id == item.id) {\n                    _state.update { it.copy(episodes = result) }\n                }", 1)
 vm_path.write_text(vm, encoding="utf-8")
-print("Lazy episode batches: initial 12, incremental batches of 12, season reset, stale-response guard.")
+print("Lazy episode batches: initial 12, incremental batches of 12, season reset, stale-response guard; no full-season Compose expansion.")
