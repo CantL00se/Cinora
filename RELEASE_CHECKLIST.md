@@ -27,11 +27,11 @@ This checklist separates a successful CI build from a production-ready Android T
 
 ## Signing and distribution
 
-The current CI artifact is a **debug APK**. It is suitable for internal testing, not a signed production release.
+The ordinary Android CI artifact remains a **debug APK** for internal testing. The separate `CINORA Signed Production Build` workflow requires a dedicated release keystore in GitHub Secrets and creates an R8-minified, resource-shrunk signed APK. It does not publish a GitHub Release automatically.
 
 - [ ] Create and securely back up the Android upload/release keystore.
 - [ ] Store keystore material and passwords only in GitHub Actions Secrets.
-- [ ] Add a release build type with signing configuration that reads secrets at build time.
+- [ ] Add GitHub Actions Secrets: `CINORA_RELEASE_KEYSTORE_BASE64`, `CINORA_RELEASE_STORE_PASSWORD`, `CINORA_RELEASE_KEY_ALIAS`, `CINORA_RELEASE_KEY_PASSWORD` (never paste them into chat or commit them).\n- [ ] Run `.github/workflows/signed-release.yml` to produce the signed, R8-obfuscated release APK.\n- [ ] Confirm R8 does not break Room/Gson reflection or Firebase sign-in in device testing.
 - [ ] Build and verify a signed release APK (or Android App Bundle if distribution requires it).
 - [ ] Verify package ID `ru.cinora.tv`, version metadata, signing certificate, and install/upgrade behavior.
 - [ ] Publish a periodic GitHub Release with date, version, consolidated notes, and the matching signed artifact.
@@ -39,3 +39,4 @@ The current CI artifact is a **debug APK**. It is suitable for internal testing,
 ## Current limitations
 
 A green CI run confirms compilation and the configured unit tests only. It does not confirm playback compatibility on every TV, availability of third-party streams, or production signing. TMDB supplies catalog metadata, not film or episode video streams. External services remain subject to their own playback, account, and embedding rules.
+\n## Security hardening\n\n- [ ] Confirm `android:allowBackup` is disabled in the packaged manifest.\n- [ ] Confirm no privileged credentials are embedded in the APK; Android client configuration is not a secret.\n- [ ] Review Firebase restrictions, backend authorization, rate limits, and Cloudflare secrets.\n- [ ] Review repository collaborators, branch protection, Actions permissions, and dependency alerts.\n- [ ] Keep at least two encrypted offline backups of the release keystore. Losing it may prevent updates under the same signing identity.\n- [ ] Remember: obfuscation is a deterrent, not DRM; APKs can still be copied and analyzed.\n
