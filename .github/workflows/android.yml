@@ -120,7 +120,8 @@ jobs:
             scripts/integrate_google_auth.py \
             scripts/upgrade_search_seasons_splash.py \
             scripts/upgrade_cinora_expressive.py \
-            scripts/material_expressive_theme.py
+            scripts/material_expressive_theme.py \\
+            scripts/cinora_glow_pass.py
           echo "All CINORA patch scripts compile."
 
       - name: Apply media permissions and UI redesign
@@ -183,6 +184,7 @@ jobs:
           python3 scripts/upgrade_search_seasons_splash.py "$PROJECT"
           python3 scripts/upgrade_cinora_expressive.py "$PROJECT"
           python3 scripts/material_expressive_theme.py "$PROJECT"
+          python3 scripts/cinora_glow_pass.py "$PROJECT"
 
       - name: Upload prepared source for inspection
         uses: actions/upload-artifact@v4
