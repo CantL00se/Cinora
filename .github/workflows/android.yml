@@ -138,7 +138,8 @@ jobs:
             scripts/material_expressive_theme.py \
             scripts/cinora_glow_pass.py \
             scripts/fix_top_menu_safe_area.py \
-            scripts/improve_cards_details_episodes.py
+            scripts/improve_cards_details_episodes.py \
+            scripts/lazy_episode_rendering.py
           echo "All CINORA patch scripts compile."
 
       - name: Apply media permissions and UI redesign
@@ -204,6 +205,7 @@ jobs:
           python3 scripts/cinora_glow_pass.py "$PROJECT"
           python3 scripts/fix_top_menu_safe_area.py "$PROJECT"
           python3 scripts/improve_cards_details_episodes.py "$PROJECT"
+          python3 scripts/lazy_episode_rendering.py "$PROJECT"
 
       - name: Upload prepared source for inspection
         uses: actions/upload-artifact@v4
