@@ -28,7 +28,7 @@ def style_text_call(block, expression, color, size, weight):
         ch = block[i]
         if quote:
             if escaped: escaped = False
-            elif ch == "\\\\": escaped = True
+            elif ch == "\\": escaped = True
             elif ch == quote: quote = None
             continue
         if ch in ('"', "'"):
@@ -44,7 +44,7 @@ def style_text_call(block, expression, color, size, weight):
         raise SystemExit("Could not parse Text call for " + expression)
     call = block[pos:close_pos + 1]
     if "color =" in call:
-        call = re.sub(r"color\\s*=\\s*[^,\\n]+", "color = " + color, call, count=1)
+        call = re.sub(r"color\s*=\s*[^,\n]+", "color = " + color, call, count=1)
     else:
         call = call[:-1] + ", color = " + color + ")"
     if "fontSize =" not in call:
@@ -65,7 +65,7 @@ if not title_found:
 ui = ui[:card_start] + card + ui[card_end:]
 
 # Detail page: high-contrast title and readable synopsis, with responsive typography.
-detail_candidates = [m.start() for m in re.finditer(r"private fun \\w*(?:Detail|Details)\\w*\\(", ui)]
+detail_candidates = [m.start() for m in re.finditer(r"private fun \w*(?:Detail|Details)\w*\(", ui)]
 if not detail_candidates:
     raise SystemExit("Movie/series detail composable not found")
 detail_start = detail_candidates[0]
