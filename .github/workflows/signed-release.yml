@@ -102,6 +102,13 @@ jobs:
           python3 scripts/fix_top_menu_safe_area.py "$PROJECT"
           grep -q 'statusBarsPadding()' "$PROJECT/app/src/main/java/ru/lumen/tv/ui/AppUi.kt"
 
+      - name: Apply card readability and episode performance pass
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/improve_cards_details_episodes.py
+          python3 scripts/improve_cards_details_episodes.py "$PROJECT"
+
       - name: Apply release hardening
         shell: bash
         run: |
