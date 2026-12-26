@@ -110,8 +110,11 @@ jobs:
           if len(kept) == len(lines):
               raise SystemExit("Expected org.jetbrains.kotlin.android plugin declaration was not found; refusing an unsafe edit")
           path.write_text("".join(kept), encoding="utf-8")
-          print("Removed obsolete Kotlin Android plugin declaration; AGP 9 provides built-in Kotlin support.")
+          print("Removed obsolete Kotlin Android plugin declaration; preparing AGP 9 compatibility mode.")
           PY
+          # KAPT is still used by this project. AGP 9 documents these flags as a
+          # temporary compatibility path while the project migrates to built-in Kotlin/KSP.
+          printf '\\nandroid.builtInKotlin=false\\nandroid.newDsl=false\\n' >> "$PROJECT/gradle.properties"
 
       - name: Apply release hardening
         shell: bash
