@@ -96,6 +96,22 @@ jobs:
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env: env.write("PROJECT=" + roots[0] + "\n")
           PY
 
+      - name: Adapt Kotlin plugin for Android Gradle Plugin 9
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT/app/build.gradle.kts" <<'PY'
+          import pathlib, re, sys
+          path = pathlib.Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+          lines = source.splitlines(keepends=True)
+          kept = [line for line in lines if "org.jetbrains.kotlin.android" not in line]
+          if len(kept) == len(lines):
+              raise SystemExit("Expected org.jetbrains.kotlin.android plugin declaration was not found; refusing an unsafe edit")
+          path.write_text("".join(kept), encoding="utf-8")
+          print("Removed obsolete Kotlin Android plugin declaration; AGP 9 provides built-in Kotlin support.")
+          PY
+
       - name: Apply release hardening
         shell: bash
         run: |
