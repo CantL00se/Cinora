@@ -198,7 +198,7 @@ jobs:
         working-directory: ${{ env.PROJECT }}
         run: |
           set -euo pipefail
-          gradle --no-daemon --stacktrace --init-script "$RUNNER_TEMP/cinora-compat.init.gradle" clean testReleaseUnitTest assembleRelease
+          gradle --no-daemon --stacktrace --init-script "$RUNNER_TEMP/cinora-compat.init.gradle" clean testDebugUnitTest assembleRelease
 
       - name: Verify release signature and package
         shell: bash
