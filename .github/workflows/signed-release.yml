@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - "release/security-rebuild"
+      - "release/security-rebuild-agp9"
     tags:
       - "v*"
 
