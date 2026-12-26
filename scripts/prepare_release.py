@@ -23,7 +23,7 @@ def block_end(source: str, opening: int) -> int:
     state = "code"
     while i < len(source):
         if state == "line_comment":
-            if source[i] == "\\n":
+            if source[i] == "\n":
                 state = "code"
             i += 1
             continue
@@ -35,7 +35,7 @@ def block_end(source: str, opening: int) -> int:
                 i += 1
             continue
         if state == "string":
-            if source[i] == "\\\\":
+            if source[i] == "\\":
                 i += 2
             elif source[i] == '"':
                 state = "code"
