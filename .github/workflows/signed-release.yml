@@ -108,6 +108,8 @@ jobs:
           set -euo pipefail
           python3 -m py_compile scripts/improve_cards_details_episodes.py
           python3 scripts/improve_cards_details_episodes.py "$PROJECT"
+          python3 -m py_compile scripts/lazy_episode_rendering.py
+          python3 scripts/lazy_episode_rendering.py "$PROJECT"
 
       - name: Apply release hardening
         shell: bash
