@@ -1,0 +1,31 @@
+name: CINORA Cloudflare validation
+
+on:
+  pull_request:
+    paths:
+      - "cloudflare/**"
+      - ".github/workflows/cloudflare-test.yml"
+  push:
+    branches:
+      - "security/**"
+    paths:
+      - "cloudflare/**"
+      - ".github/workflows/cloudflare-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate Worker syntax and tests
+        working-directory: cloudflare
+        run: |
+          node --check src/index.js
+          node --check src/source-registry.mjs
+          node --test test/*.test.mjs

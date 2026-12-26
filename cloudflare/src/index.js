@@ -72,8 +72,12 @@ async function readToken(request, secret, db) {
   const auth = request.headers.get("authorization") || "";
   if (!auth.startsWith("Bearer ")) return null;
   try {
-    const [header, payload, signature] = auth.slice(7).split(".");
+    const parts = auth.slice(7).split(".");
+    if (parts.length !== 3) return null;
+    const [header, payload, signature] = parts;
     if (!header || !payload || !signature) return null;
+    const headerData = JSON.parse(new TextDecoder().decode(decodeBase64url(header)));
+    if (headerData.alg !== "HS256" || headerData.typ !== "JWT") return null;
     const key = await crypto.subtle.importKey(
       "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]
     );
@@ -82,9 +86,11 @@ async function readToken(request, secret, db) {
     );
     if (!valid) return null;
     const claims = JSON.parse(new TextDecoder().decode(decodeBase64url(payload)));
-    if (!claims.sub || !Number.isInteger(claims.exp) || claims.exp <= Math.floor(Date.now() / 1000)) return null;
+    const userId = Number(claims.sub);
+    if (!Number.isSafeInteger(userId) || userId < 1 ||
+        !Number.isInteger(claims.exp) || claims.exp <= Math.floor(Date.now() / 1000)) return null;
     return await db.prepare("SELECT id, email FROM users WHERE id = ?")
-      .bind(Number(claims.sub)).first();
+      .bind(userId).first();
   } catch {
     return null;
   }
@@ -104,6 +110,80 @@ async function tmdb(path, params, credential) {
     throw error;
   }
   return response.json();
+}
+
+async function readJsonBody(request, maxBytes = 8192) {
+  const contentType = request.headers.get("content-type") || "";
+  if (!/^application\\/json(?:\\s*;|\\s*$)/i.test(contentType)) {
+    return { error: "Content-Type должен быть application/json", status: 415 };
+  }
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > maxBytes) {
+    return { error: "Размер запроса превышает допустимый лимит", status: 413 };
+  }
+  if (!request.body) return { error: "Пустое тело запроса", status: 400 };
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return { error: "Размер запроса превышает допустимый лимит", status: 413 };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { error: "Не удалось прочитать запрос", status: 400 };
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return { value: JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) };
+  } catch {
+    return { error: "Некорректный JSON", status: 400 };
+  }
+}
+
+async function rateLimitAuth(request, env, action) {
+  const ip = request.headers.get("cf-connecting-ip");
+  if (!ip || !env.DB || !env.JWT_SECRET || new TextEncoder().encode(env.JWT_SECRET).length < 32) {
+    return { allowed: false, unavailable: true };
+  }
+  const limits = action === "register"
+    ? { max: 5, windowSeconds: 3600 }
+    : { max: 10, windowSeconds: 900 };
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(env.JWT_SECRET),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const digest = await crypto.subtle.sign(
+    "HMAC", keyMaterial, new TextEncoder().encode("cinora-auth:" + action + ":" + ip)
+  );
+  const bucketKey = base64url(new Uint8Array(digest));
+  const now = Math.floor(Date.now() / 1000);
+  // Keep the table bounded: one row per client/action, with stale buckets pruned.
+  await env.DB.prepare("DELETE FROM auth_rate_limits WHERE window_started_at < ?")
+    .bind(now - 7 * 24 * 60 * 60).run();
+  await env.DB.prepare(
+    "INSERT INTO auth_rate_limits (bucket_key, window_started_at, attempts) VALUES (?, ?, 1) " +
+    "ON CONFLICT(bucket_key) DO UPDATE SET " +
+    "attempts = CASE WHEN window_started_at <= ? THEN 1 ELSE attempts + 1 END, " +
+    "window_started_at = CASE WHEN window_started_at <= ? THEN ? ELSE window_started_at END"
+  ).bind(bucketKey, now, now - limits.windowSeconds, now - limits.windowSeconds, now).run();
+  const bucket = await env.DB.prepare(
+    "SELECT attempts, window_started_at FROM auth_rate_limits WHERE bucket_key = ?"
+  ).bind(bucketKey).first();
+  const allowed = Number(bucket?.attempts || 0) <= limits.max;
+  const retryAfter = Math.max(1, Number(bucket?.window_started_at || now) + limits.windowSeconds - now);
+  return { allowed, retryAfter };
 }
 
 async function handleApi(request, env) {
@@ -356,9 +436,27 @@ async function handleApi(request, env) {
   }
 
   if (request.method === "POST" && (path === "/api/v1/auth/register" || path === "/api/v1/auth/login")) {
-    if (!env.DB || !env.JWT_SECRET) return json({ detail: "Auth service is not configured" }, 503);
-    let body;
-    try { body = await request.json(); } catch { return json({ detail: "Invalid JSON" }, 400); }
+    if (!env.DB || !env.JWT_SECRET || new TextEncoder().encode(env.JWT_SECRET).length < 32) {
+      return json({ detail: "Auth service is not configured securely" }, 503);
+    }
+    const parsedBody = await readJsonBody(request);
+    if (parsedBody.error) return json({ detail: parsedBody.error }, parsedBody.status);
+    const body = parsedBody.value;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json({ detail: "Некорректный формат запроса" }, 400);
+    }
+    const action = path.endsWith("/register") ? "register" : "login";
+    const limit = await rateLimitAuth(request, env, action);
+    if (limit.unavailable) return json({ detail: "Сервис авторизации временно недоступен" }, 503);
+    if (!limit.allowed) {
+      return new Response(JSON.stringify({ detail: "Слишком много попыток. Попробуйте позже." }), {
+        status: 429,
+        headers: {
+          ...JSON_HEADERS,
+          "retry-after": String(limit.retryAfter)
+        }
+      });
+    }
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -399,7 +497,9 @@ async function handleApi(request, env) {
   }
 
   if (request.method === "GET" && path === "/api/v1/me") {
-    if (!env.DB || !env.JWT_SECRET) return json({ detail: "Auth service is not configured" }, 503);
+    if (!env.DB || !env.JWT_SECRET || new TextEncoder().encode(env.JWT_SECRET).length < 32) {
+      return json({ detail: "Auth service is not configured securely" }, 503);
+    }
     const user = await readToken(request, env.JWT_SECRET, env.DB);
     return user ? json(user) : json({ detail: "Требуется вход или срок сессии истёк" }, 401);
   }
