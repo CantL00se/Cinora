@@ -169,6 +169,9 @@ async function rateLimitAuth(request, env, action) {
   );
   const bucketKey = base64url(new Uint8Array(digest));
   const now = Math.floor(Date.now() / 1000);
+  // Keep the table bounded: one row per client/action, with stale buckets pruned.
+  await env.DB.prepare("DELETE FROM auth_rate_limits WHERE window_started_at < ?")
+    .bind(now - 7 * 24 * 60 * 60).run();
   await env.DB.prepare(
     "INSERT INTO auth_rate_limits (bucket_key, window_started_at, attempts) VALUES (?, ?, 1) " +
     "ON CONFLICT(bucket_key) DO UPDATE SET " +
