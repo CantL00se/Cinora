@@ -114,7 +114,7 @@ jobs:
           PY
           # KAPT is still used by this project. AGP 9 documents these flags as a
           # temporary compatibility path while the project migrates to built-in Kotlin/KSP.
-          printf '\\nandroid.builtInKotlin=false\\nandroid.newDsl=false\\n' >> "$PROJECT/gradle.properties"
+          printf '\nandroid.builtInKotlin=false\nandroid.newDsl=false\n' >> "$PROJECT/gradle.properties"
 
       - name: Apply release hardening
         shell: bash
