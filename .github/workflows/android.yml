@@ -2,6 +2,21 @@ name: CINORA Android Build
 # VK Video and RUTUBE integration build verification
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/android.yml"
+      - ".github/workflows/cloudflare-deploy.yml"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/signed-release.yml"
+      - "CINORA-2.0.0-source.zip"
+      - "scripts/**"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "RELEASE_CHECKLIST.md"
+      - "cloudflare/**"
+      - "google-services.json"
   push:
     branches:
       - main
