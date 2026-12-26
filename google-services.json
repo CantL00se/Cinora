@@ -14,11 +14,35 @@
       },
       "oauth_client": [
         {
+          "client_id": "379735182361-4cqu8cfvnffbk7lgbuadimohkaiku8kb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "ru.cinora.tv",
+            "certificate_hash": "e6ddb964bf17d1ffc4ab54091d622f81670d38aa"
+          }
+        },
+        {
           "client_id": "379735182361-77l5dq9fq0t1a6cim91hcbvcdakt0afl.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "ru.cinora.tv",
             "certificate_hash": "66a2e60fadd0496274f765e6beb43c630cc0316b"
+          }
+        },
+        {
+          "client_id": "379735182361-7r6dr4huik7hdqlqnemo4n7l8uivlt3s.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "ru.cinora.tv",
+            "certificate_hash": "d8e0f289051813e90e86093f631185475186b78b"
+          }
+        },
+        {
+          "client_id": "379735182361-7tpmlahhdcgpmvava7d5be3r93rv6q5n.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "ru.cinora.tv",
+            "certificate_hash": "19ad206853bce979f4488fdc67d27d3dcd3c866e"
           }
         },
         {
