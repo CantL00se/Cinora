@@ -66,7 +66,7 @@ old = '''    private val googleSignInLauncher = registerForActivityResult(Activi
             }
         } catch (e: ApiException) {
             authLoading = false
-            authMessage = "Ошибка Google Sign-In (\${e.statusCode}). Проверьте SHA-1 и OAuth."
+            authMessage = "Ошибка Google Sign-In (${e.statusCode}). Проверьте SHA-1 и OAuth."
         } catch (e: Exception) {
             authLoading = false
             authMessage = e.localizedMessage ?: "Не удалось выполнить вход."
