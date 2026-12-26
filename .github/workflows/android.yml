@@ -118,7 +118,8 @@ jobs:
             scripts/upgrade_player_experience.py \
             scripts/fix_watch_progress.py \
             scripts/integrate_google_auth.py \
-            scripts/upgrade_search_seasons_splash.py
+            scripts/upgrade_search_seasons_splash.py \
+            scripts/upgrade_expressive_history_auth.py
           echo "All CINORA patch scripts compile."
 
       - name: Apply media permissions and UI redesign
@@ -179,6 +180,7 @@ jobs:
           # Re-apply adaptive UI and memory guards after all feature patches.
           CINORA_FINAL_ADAPTIVE_PASS=1 python3 scripts/optimize_low_end.py "$PROJECT"
           python3 scripts/upgrade_search_seasons_splash.py "$PROJECT"
+          python3 scripts/upgrade_expressive_history_auth.py "$PROJECT"
 
       - name: Upload prepared source for inspection
         uses: actions/upload-artifact@v4
@@ -288,6 +290,20 @@ jobs:
             exit 1
           fi
           echo "CINORA APK signing SHA-1: $SHA1 (matches cached debug keystore)"
+          python3 - "$GITHUB_WORKSPACE/google-services.json" "$SHA1" <<'PY'
+          import json, sys
+          config = json.load(open(sys.argv[1], encoding="utf-8"))
+          actual = sys.argv[2].replace(":", "").upper()
+          registered = {
+              client.get("client_info", {}).get("android_client_info", {}).get("certificate_hash", "").replace(":", "").upper()
+              for client in config.get("client", [])
+          }
+          if actual not in registered:
+              print(f"::warning::Google Sign-In SHA-1 mismatch. APK={actual}; Firebase has {sorted(x for x in registered if x)}. Add this SHA-1 in Firebase Android app settings and replace google-services.json.")
+              print("Required SHA-1: " + ":".join(actual[i:i+2] for i in range(0, len(actual), 2)))
+          else:
+              print("Firebase Android OAuth certificate fingerprint matches this APK.")
+          PY
           echo "## Firebase Android signing fingerprint" >> "$GITHUB_STEP_SUMMARY"
           echo "`$SHA1`" >> "$GITHUB_STEP_SUMMARY"
 
