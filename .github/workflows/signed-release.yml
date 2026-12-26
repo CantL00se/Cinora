@@ -94,6 +94,51 @@ jobs:
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env: env.write("PROJECT=" + roots[0] + "\n")
           PY
 
+      - name: Apply the same feature patches as the Android build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile \
+            scripts/enable_legal_playback.py \
+            scripts/redesign_ui.py \
+            scripts/optimize_low_end.py \
+            scripts/fix_agp9_kotlin.py \
+            scripts/fix_tmdb_catalog.py \
+            scripts/expand_catalog_tabs.py \
+            scripts/harden_catalog_errors.py \
+            scripts/fix_home_catalog.py \
+            scripts/use_popular_catalog_defaults.py \
+            scripts/add_embed_player.py \
+            scripts/integrate_vk_rutube.py \
+            scripts/upgrade_player_experience.py \
+            scripts/fix_watch_progress.py \
+            scripts/integrate_google_auth.py \
+            scripts/upgrade_search_seasons_splash.py \
+            scripts/upgrade_cinora_expressive.py \
+            scripts/material_expressive_theme.py \
+            scripts/cinora_glow_pass.py
+          python3 scripts/enable_legal_playback.py "$PROJECT"
+          python3 scripts/redesign_ui.py "$PROJECT"
+          python3 scripts/optimize_low_end.py "$PROJECT"
+          python3 scripts/fix_agp9_kotlin.py "$PROJECT"
+          python3 scripts/fix_tmdb_catalog.py "$PROJECT"
+          python3 scripts/expand_catalog_tabs.py "$PROJECT"
+          python3 scripts/harden_catalog_errors.py "$PROJECT"
+          python3 scripts/fix_home_catalog.py "$PROJECT"
+          python3 scripts/use_popular_catalog_defaults.py "$PROJECT"
+          python3 scripts/add_embed_player.py "$PROJECT"
+          python3 scripts/integrate_vk_rutube.py "$PROJECT"
+          python3 scripts/upgrade_player_experience.py "$PROJECT"
+          python3 scripts/fix_watch_progress.py "$PROJECT"
+          test -s "$GITHUB_WORKSPACE/google-services.json"
+          cp "$GITHUB_WORKSPACE/google-services.json" "$PROJECT/app/google-services.json"
+          python3 scripts/integrate_google_auth.py "$PROJECT"
+          CINORA_FINAL_ADAPTIVE_PASS=1 python3 scripts/optimize_low_end.py "$PROJECT"
+          python3 scripts/upgrade_search_seasons_splash.py "$PROJECT"
+          python3 scripts/upgrade_cinora_expressive.py "$PROJECT"
+          python3 scripts/material_expressive_theme.py "$PROJECT"
+          python3 scripts/cinora_glow_pass.py "$PROJECT"
+
       - name: Apply mobile top navigation safe area
         shell: bash
         run: |
@@ -120,12 +165,40 @@ jobs:
           grep -q 'isMinifyEnabled = true' "$PROJECT/app/build.gradle.kts"
           grep -q 'android:allowBackup="false"' "$PROJECT/app/src/main/AndroidManifest.xml"
 
+      - name: Align compatible transitive libraries
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/cinora-compat.init.gradle" <<'EOF'
+          settingsEvaluated { settings ->
+            settings.dependencyResolutionManagement.repositories {
+              maven { url = uri("https://dl.google.com/dl/android/maven2") }
+            }
+          }
+          allprojects {
+            configurations.configureEach {
+              resolutionStrategy.eachDependency { details ->
+                def g = details.requested.group ?: ""
+                def n = details.requested.name ?: ""
+                if (g == "org.jetbrains.kotlin" && n.startsWith("kotlin-stdlib")) {
+                  details.useVersion("2.3.21")
+                } else if (g == "androidx.core" && (n == "core" || n == "core-ktx")) {
+                  details.useVersion("1.18.0")
+                } else if (g.startsWith("androidx.lifecycle")) {
+                  details.useVersion("2.9.4")
+                } else if (g.startsWith("io.coil-kt.coil3")) {
+                  details.useVersion("3.3.0")
+                }
+              }
+            }
+          }
+          EOF
+
       - name: Build and test signed release
         shell: bash
         working-directory: ${{ env.PROJECT }}
         run: |
           set -euo pipefail
-          gradle --no-daemon clean testReleaseUnitTest assembleRelease
+          gradle --no-daemon --stacktrace --init-script "$RUNNER_TEMP/cinora-compat.init.gradle" clean testReleaseUnitTest assembleRelease
 
       - name: Verify release signature and package
         shell: bash
