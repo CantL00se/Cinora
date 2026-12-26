@@ -152,6 +152,37 @@ async function readJsonBody(request, maxBytes = 8192) {
   }
 }
 
+async function rateLimitAuth(request, env, action) {
+  const ip = request.headers.get("cf-connecting-ip");
+  if (!ip || !env.DB || !env.JWT_SECRET || new TextEncoder().encode(env.JWT_SECRET).length < 32) {
+    return { allowed: false, unavailable: true };
+  }
+  const limits = action === "register"
+    ? { max: 5, windowSeconds: 3600 }
+    : { max: 10, windowSeconds: 900 };
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(env.JWT_SECRET),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const digest = await crypto.subtle.sign(
+    "HMAC", keyMaterial, new TextEncoder().encode("cinora-auth:" + action + ":" + ip)
+  );
+  const bucketKey = base64url(new Uint8Array(digest));
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare(
+    "INSERT INTO auth_rate_limits (bucket_key, window_started_at, attempts) VALUES (?, ?, 1) " +
+    "ON CONFLICT(bucket_key) DO UPDATE SET " +
+    "attempts = CASE WHEN window_started_at <= ? THEN 1 ELSE attempts + 1 END, " +
+    "window_started_at = CASE WHEN window_started_at <= ? THEN ? ELSE window_started_at END"
+  ).bind(bucketKey, now, now - limits.windowSeconds, now - limits.windowSeconds, now).run();
+  const bucket = await env.DB.prepare(
+    "SELECT attempts, window_started_at FROM auth_rate_limits WHERE bucket_key = ?"
+  ).bind(bucketKey).first();
+  const allowed = Number(bucket?.attempts || 0) <= limits.max;
+  const retryAfter = Math.max(1, Number(bucket?.window_started_at || now) + limits.windowSeconds - now);
+  return { allowed, retryAfter };
+}
+
 async function handleApi(request, env) {
   const url = new URL(request.url);
   let path;
@@ -410,6 +441,18 @@ async function handleApi(request, env) {
     const body = parsedBody.value;
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return json({ detail: "Некорректный формат запроса" }, 400);
+    }
+    const action = path.endsWith("/register") ? "register" : "login";
+    const limit = await rateLimitAuth(request, env, action);
+    if (limit.unavailable) return json({ detail: "Сервис авторизации временно недоступен" }, 503);
+    if (!limit.allowed) {
+      return new Response(JSON.stringify({ detail: "Слишком много попыток. Попробуйте позже." }), {
+        status: 429,
+        headers: {
+          ...JSON_HEADERS,
+          "retry-after": String(limit.retryAfter)
+        }
+      });
     }
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
